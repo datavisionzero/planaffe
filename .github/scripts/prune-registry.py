@@ -115,6 +115,7 @@ def children(settings, digest, token):
             # conclude what nothing refers to.
             reason = str(error.code)
             transient = error.code in TRANSIENT
+            error.close()
         except (urllib.error.URLError, OSError, ValueError) as error:
             reason = f"{type(error).__name__}: {error}"
             transient = True
@@ -123,15 +124,12 @@ def children(settings, digest, token):
         print(f"  ! {digest}: {reason}, trying again")
         time.sleep(RETRY_AFTER_SECONDS * attempt)
 
-    referred = set()
-    for child in manifest.get("manifests", []):
-        referred.add(child["digest"])
-    for layer in [manifest.get("config")] + manifest.get("layers", []):
-        # Layers are blobs, not versions; only manifests appear in the package
-        # listing. Collected anyway so the set is the whole truth about what
-        # this manifest points at.
-        if layer:
-            referred.add(layer["digest"])
+    if not isinstance(manifest, dict) or not ("manifests" in manifest or "layers" in manifest):
+        raise Unreadable(f"{digest}: unrecognized manifest")
+
+    referred = {child["digest"] for child in manifest.get("manifests", [])}
+    if subject := manifest.get("subject"):
+        referred.add(subject["digest"])
     return referred
 
 
@@ -177,7 +175,6 @@ def main(environ=None, now=None):
         for version in sha_versions[keep_newest:]
         if created(version) < cutoff
     ]
-    doomed_ids = {version["id"] for version in doomed}
 
     print(
         f"{len(tagged_keep)} versions carry a tag that is not `sha-`, "
@@ -188,35 +185,25 @@ def main(environ=None, now=None):
         f"and outside the newest {keep_newest}."
     )
 
-    # What everything that survives points at. An untagged version in this set
-    # is a live child, whatever its age. A survivor that cannot be read ends the
-    # run here, before a single id has been handed to the step that deletes —
-    # the `sha-` ones included, so that a red run is a run that took nothing.
-    survivors = tagged_keep + [v for v in sha_versions if v["id"] not in doomed_ids]
-    token = registry_token(settings)
+    candidates = doomed + [version for version in untagged if created(version) < cutoff]
+    # Only remove roots in this pass. A retained index can contain another
+    # index, and a young untagged build or a parent outside the batch limit
+    # can still need an older manifest. Its children become eligible on a
+    # later run, after the registry confirms that the parent is gone.
     referenced = set()
-    try:
-        for version in survivors:
-            referenced |= children(settings, version["name"], token)
-    except Unreadable as error:
-        print(
-            f"::error::Could not read what a surviving version refers to ({error}). "
-            "Nothing is taken on this run."
-        )
-        return 1
+    if candidates:
+        token = registry_token(settings)
+        try:
+            for version in tagged_keep + sha_versions + untagged:
+                referenced.update(children(settings, version["name"], token))
+        except Unreadable as error:
+            print(
+                f"::error::Could not read what a version refers to ({error}). "
+                "Nothing is taken on this run."
+            )
+            return 1
 
-    orphans = [
-        version
-        for version in untagged
-        if version["name"] not in referenced
-        and created(version) < cutoff
-    ]
-    print(
-        f"{len(orphans)} untagged versions are older than {max_age_days} days and "
-        f"referred to by nothing that stays."
-    )
-
-    going = doomed + orphans
+    going = [version for version in candidates if version["name"] not in referenced]
     for version in going:
         tags = version["metadata"]["container"]["tags"]
         print(f"  - {version['id']} {version['created_at']} {tags or '(untagged)'}")

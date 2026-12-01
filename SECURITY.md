@@ -1,10 +1,8 @@
 # Security Policy
 
-planaffe is meant to be reachable over the network by the people and the agents
-that use it: every request but `GET /version` carries a user token or an agent
-token, and what a token may do is decided by the server from the row it finds,
-never by the client. Security is therefore part of the product rather than
-something the operator is expected to solve with a VPN in front of it.
+planaffe authenticates CLI requests with bearer tokens, browser users with
+sessions and MCP clients with OAuth access tokens. The server checks the
+identity and its permissions before granting access to project or space data.
 
 ## Reporting a vulnerability
 
@@ -31,9 +29,8 @@ bug bounty.
 
 ## Supported versions
 
-planaffe is pre-release. Only the current `main` branch receives security fixes;
-there are no maintained release branches yet. This section will be updated once
-versioned releases exist.
+Security fixes land on `main` and ship in tagged releases. Install the latest
+stable release to receive those fixes. Older release lines receive no backports.
 
 ## Scope
 
@@ -45,8 +42,7 @@ In scope:
 - anything that lets one identity act as another, or read what the permission
   model says it may not,
 - the claim: anything that lets two identities hold one issue at once,
-- the default configuration of the published container image and Compose setup,
-  once they exist.
+- the default configuration of the published container image and Compose setup.
 
 Out of scope:
 

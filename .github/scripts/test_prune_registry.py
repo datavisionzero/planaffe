@@ -55,6 +55,9 @@ MANIFESTS = {
         "manifests": [{"digest": "sha256:amd64"}, {"digest": "sha256:arm64"}],
     },
     "sha256:main": {"manifests": []},
+    "sha256:amd64": {"layers": []},
+    "sha256:arm64": {"layers": []},
+    "sha256:orphan": {"layers": []},
 }
 
 
@@ -110,6 +113,34 @@ class PruneTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("ids=4\n", output)
         self.assertIn("count=1\n", output)
+
+    def test_keeps_a_manifest_under_a_nested_index(self):
+        with mock.patch.dict(MANIFESTS, {"sha256:amd64": {"manifests": [{"digest": "sha256:orphan"}]}}):
+            code, output = self.run_prune(Registry())
+        self.assertEqual(code, 0)
+        self.assertIn("count=0\n", output)
+
+    def test_removes_an_unused_parent_before_its_children(self):
+        with mock.patch.dict(MANIFESTS, {
+            "sha256:index": {"manifests": [{"digest": "sha256:arm64"}]},
+            "sha256:amd64": {"manifests": [{"digest": "sha256:orphan"}]},
+        }):
+            code, output = self.run_prune(Registry())
+        self.assertEqual(code, 0)
+        self.assertIn("ids=2\n", output)
+
+    def test_keeps_the_subject_of_an_attestation(self):
+        manifest = {"layers": [], "subject": {"digest": "sha256:orphan"}}
+        with mock.patch.dict(MANIFESTS, {"sha256:amd64": manifest}):
+            code, output = self.run_prune(Registry())
+        self.assertEqual(code, 0)
+        self.assertIn("count=0\n", output)
+
+    def test_an_unrecognized_manifest_takes_nothing(self):
+        with mock.patch.dict(MANIFESTS, {"sha256:amd64": {}}):
+            code, output = self.run_prune(Registry())
+        self.assertNotEqual(code, 0)
+        self.assertEqual(output, "")
 
     def test_a_registry_error_takes_nothing(self):
         # The release's index cannot be read, so its two architectures look

@@ -1,7 +1,7 @@
 # The way an instance is run. From `git clone` to the first issue in under five
 # minutes, with one command (VISION 16):
 #
-#   cp deploy/.env.example deploy/.env   # and set the three values in it
+#   cp deploy/.env.example deploy/.env   # and set the required values in it
 #   docker compose -f deploy/docker-compose.yml up -d
 #   open http://localhost                # or the domain in PLANAFFE_SITE_ADDRESS
 #
@@ -139,7 +139,7 @@ services:
       # (VISION 16): `docker compose exec db pg_dump -U planaffe planaffe`.
       - planaffe-db:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U planaffe -d planaffe"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U planaffe -d planaffe"]
       interval: 5s
       timeout: 3s
       retries: 12
