@@ -1,9 +1,8 @@
 # planaffe
 
 A lean, self-hosted issue tracker for software development in the agentic age.
-Humans work in a web interface and agents work through a CLI, both over the same
-API, and the one act at the centre of it — hand out the next workable issue and
-claim it, atomically — is what the product is built around.
+Humans work in a web interface. Agents use the CLI or a remote MCP connection
+to take the next workable issue and claim it in one atomic operation.
 
 It is opinionated on purpose: few fields, one fixed workflow, no configuration.
 See [VISION.md](VISION.md) for what planaffe is and, just as importantly, what it
@@ -85,6 +84,13 @@ connects a repository to the instance and `pa issue create` is the fifth minute;
 [`docs/cli.md`](docs/cli.md) has the CLI and
 [`docs/operations.md`](docs/operations.md) every variable, the upgrade and the
 backup.
+
+## Remote MCP
+
+Connect an OAuth-capable MCP client to the instance at `https://plan.example.org/mcp`.
+The server runs in the API container and works with the same issues, claims,
+epics, releases and knowledge base as the CLI. Configure the authorization
+server and the agent identity before connecting. [Remote MCP setup](docs/mcp.md)
 
 ## Agent skills
 

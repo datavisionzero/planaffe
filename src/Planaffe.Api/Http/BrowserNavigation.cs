@@ -70,6 +70,8 @@ public static class BrowserNavigation
 
         var path = request.Path.Value ?? "/";
 
+        if (McpEndpoint.IsMcp(request.Path) || request.Path.Equals(McpOAuth.MetadataPath)) return false;
+
         if (Path.HasExtension(path) && !IsReleaseScreen(path))
         {
             return false;

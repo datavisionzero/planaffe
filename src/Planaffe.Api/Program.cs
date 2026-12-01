@@ -36,6 +36,13 @@ var smtpSettings = SmtpSettings.FromVariables(
     builder.Environment.IsDevelopment());
 builder.Services.AddSingleton(smtpSettings);
 
+var mcp = McpOAuthSettings.FromConfiguration(builder.Configuration, smtpSettings.PublicUrl);
+if (mcp is not null)
+{
+    builder.Services.AddMcpOAuth(mcp);
+    builder.Services.AddSingleton<McpTools>();
+}
+
 // Who may speak for the caller (docs/operations.md). Unset, nothing may, and
 // the instance reads the socket.
 var trustedProxies = TrustedProxies.FromVariable(builder.Configuration[TrustedProxies.Variable]);
@@ -246,15 +253,28 @@ app.UsePlanaffeBrowserNavigation();
 // keeps a later reordering from silently moving them in front of it.
 app.UseRouting();
 
+if (mcp is not null)
+{
+    app.UseMcpOrigin(mcp.Resource);
+}
+
 app.UseAuthentication();
-app.UseMiddleware<ProjectScopeMiddleware>();
-app.UseMiddleware<BrowserCsrfMiddleware>();
-app.UsePlanaffeIdempotency();
+app.UseWhen(context => !McpEndpoint.IsMcp(context.Request.Path), rest =>
+{
+    rest.UseMiddleware<ProjectScopeMiddleware>();
+    rest.UseMiddleware<BrowserCsrfMiddleware>();
+    rest.UsePlanaffeIdempotency();
+});
 app.UseAuthorization();
 
 // Outside the door: the contract is what a client compiles against before it
 // has a token, and what CI captures from an instance nobody has bootstrapped.
 app.MapOpenApi();
+app.MapMcp(mcp is not null);
+if (mcp is not null)
+{
+    app.MapMcpResourceMetadata();
+}
 
 app.MapInstance();
 app.MapIdentities();

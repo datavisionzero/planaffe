@@ -211,8 +211,8 @@ _Avoid_: workspace, area, folder, book, shelf, collection
 
 **Closed to agents**:
 The switch on a space. It names the agent and not the interface, so it holds on
-every route an agent is ever given — the CLI, the HTTP API, and the MCP server
-when it comes. An agent inherits its owner's spaces minus every closed one.
+every route an agent is ever given — the CLI, the HTTP API, and the MCP server.
+An agent inherits its owner's spaces minus every closed one.
 _Avoid_: private, secret, hidden, human-only, no-CLI
 
 **Page**:

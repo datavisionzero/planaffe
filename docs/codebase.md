@@ -38,6 +38,7 @@ planaffe/
 │  ├─ api.md                  the HTTP surface: endpoints, shapes, errors, exit codes
 │  ├─ human-interface.md      the screens, browser actions and permission matrix
 │  ├─ operations.md           running, upgrading, the variables, backups
+│  ├─ mcp.md                  connecting remote MCP clients and configuring OAuth
 │  ├─ cli.md                  pa: configuration, exit codes, verbs
 │  ├─ agents-md.md            the AGENTS.md block a user copies into their own repository
 │  ├─ skills.md               installing and using the optional product skills
@@ -155,8 +156,10 @@ carries no prefix and both are served from one origin, so
 `Http/BrowserNavigation.cs` is the one place that says which of the two a `GET`
 belongs to: it reads the browser's own `Sec-Fetch-Dest` before routing chooses,
 and `src/web/vite.config.ts` makes the same decision for the development server
-from the other side. The later MCP server will be a second adapter over the same acts and
-not a second way into the data.
+from the other side. The remote MCP adapter lives in the same host. `Http/McpEndpoint.cs` serves
+Streamable HTTP, `Http/McpOAuth.cs` authenticates the agent and
+`Http/McpTools.cs` binds tool arguments to an explicit set of named endpoints
+using the embedded HTTP contract. Those handlers invoke the same acts as the CLI.
 
 ## The CLI is a client, not a layer
 

@@ -25,6 +25,7 @@
          the development database's password. They only apply under
          `ASPNETCORE_ENVIRONMENT=Development`, and they still have no business
          in an image somebody else runs. -->
+    <EmbeddedResource Include="../../docs/api/openapi.json" LogicalName="planaffe.openapi.json" />
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
 

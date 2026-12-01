@@ -147,6 +147,11 @@ Set in `deploy/.env`; read once, at start.
 | `PLANAFFE_SITE_ADDRESS` | no | `:80` | what Caddy answers as, and the whole of the TLS decision: a domain fetches and renews a certificate for itself and redirects port 80; `:80` is plain HTTP for a trial on loopback |
 | `PLANAFFE_HTTP_PORT` | no | `80` | the host port Caddy's HTTP listener is published on; the whole left half, so `127.0.0.1:8080` binds on loopback alone |
 | `PLANAFFE_HTTPS_PORT` | no | `443` | the same for HTTPS, TCP and UDP. Leave both alone where a certificate is to be fetched: the ACME challenge arrives on 80 and 443 |
+| `PLANAFFE_MCP_ISSUER` | for MCP | unset | OAuth authorization server issuer identifier |
+| `PLANAFFE_MCP_INTROSPECTION_URL` | for MCP | unset | HTTPS token introspection endpoint |
+| `PLANAFFE_MCP_CLIENT_ID` | for MCP | unset | confidential client ID for introspection |
+| `PLANAFFE_MCP_CLIENT_SECRET` | for MCP | unset | introspection client secret |
+| `PLANAFFE_MCP_SUBJECTS` | for MCP | unset | JSON mapping of issuer subjects to local agent token IDs. See [Remote MCP setup](mcp.md) |
 | `PLANAFFE_IMAGE` | no | `ghcr.io/datavisionzero/planaffe:latest` | the image: `:latest` is the newest stable release, `:1.2` the newest patch of a minor, `:main` the trunk, and a `:1.2.3` or `:sha-<commit>` pins an installation to one build |
 
 The three bootstrap variables are ignored on every start after the first — the

@@ -46,6 +46,7 @@ COPY src/Planaffe.Infrastructure/Planaffe.Infrastructure.csproj src/Planaffe.Inf
 COPY src/Planaffe.Api/Planaffe.Api.csproj src/Planaffe.Api/
 RUN dotnet restore src/Planaffe.Api/Planaffe.Api.csproj
 
+COPY docs/api/openapi.json docs/api/openapi.json
 COPY src/Planaffe.Domain/ src/Planaffe.Domain/
 COPY src/Planaffe.Application/ src/Planaffe.Application/
 COPY src/Planaffe.Infrastructure/ src/Planaffe.Infrastructure/
