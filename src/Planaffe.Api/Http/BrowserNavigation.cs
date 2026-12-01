@@ -40,6 +40,16 @@ public static class BrowserNavigation
 
         return app.Use(async (context, next) =>
         {
+            if (context.Request.Path.StartsWithSegments("/oauth"))
+            {
+                context.Response.OnStarting(() =>
+                {
+                    context.Response.Headers.CacheControl = "no-store";
+                    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                    context.Response.Headers["X-Frame-Options"] = "DENY";
+                    return Task.CompletedTask;
+                });
+            }
             if (!IsDocument(context.Request))
             {
                 await next(context);
@@ -70,7 +80,8 @@ public static class BrowserNavigation
 
         var path = request.Path.Value ?? "/";
 
-        if (McpEndpoint.IsMcp(request.Path) || request.Path.Equals(McpOAuth.MetadataPath)) return false;
+        if (McpEndpoint.IsMcp(request.Path) || request.Path.StartsWithSegments("/.well-known")
+            || request.Path.StartsWithSegments("/oauth") && !request.Path.Equals(new PathString("/oauth/approve"))) return false;
 
         if (Path.HasExtension(path) && !IsReleaseScreen(path))
         {

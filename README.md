@@ -89,8 +89,8 @@ backup.
 
 Connect an OAuth-capable MCP client to the instance at `https://plan.example.org/mcp`.
 The server runs in the API container and works with the same issues, claims,
-epics, releases and knowledge base as the CLI. Configure the authorization
-server and the agent identity before connecting. [Remote MCP setup](docs/mcp.md)
+epics, releases and knowledge base as the CLI. Enter the URL in Claude Desktop,
+Claude Code or Codex, sign in with planaffe, and approve the connection. [Remote MCP setup](docs/mcp.md)
 
 ## Agent skills
 

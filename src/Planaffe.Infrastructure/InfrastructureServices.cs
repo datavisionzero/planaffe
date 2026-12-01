@@ -42,6 +42,7 @@ public static class InfrastructureServices
 
         services.AddScoped<IIdentities, Identities>();
         services.AddScoped<ITokens, Tokens>();
+        services.AddScoped<IMcpClients, McpClients>();
         services.AddScoped<IProjectGroups, ProjectGroups>();
         services.AddScoped<IProjects, Projects>();
         services.AddScoped<IProjectAccess, ProjectAccesses>();
@@ -58,6 +59,7 @@ public static class InfrastructureServices
         services.AddScoped<IOneTimeSecrets, OneTimeSecrets>();
         services.AddScoped<IBrowserSessions, BrowserSessions>();
         services.AddScoped<IDeviceLogins, DeviceLogins>();
+        services.AddScoped<IMcpGrants, McpGrants>();
         services.AddSingleton<IPasswordHasher, Argon2idPasswordHasher>();
         services.AddTransient<IEmailSender, SmtpEmailSender>();
 

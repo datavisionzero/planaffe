@@ -1123,6 +1123,33 @@ than an hour ago. The grace is what lets the CLI be told `device-expired`
 rather than `not-found` for the whole of its own ten-minute window, and an hour
 is long enough that no poll can outlive it.
 
+## MCP authorization grants
+
+`mcp_grant` stores a five-minute authorization code by SHA-256 hash, bound to
+the client ID, exact redirect URI, S256 challenge, MCP resource URI and the
+owner-approved agent token. The code hash is the primary key. Exchanging a code
+sets the access-token hash and expiry, the current refresh-token hash, and the
+absolute expiry of the grant. Access lasts up to one hour and the grant lasts
+up to thirty days after exchange. The `mcp_grant_access` index finds the current
+access token. Each access and refresh checks the agent token and its owner.
+
+`mcp_refresh_token` retains the SHA-256 hash of every refresh token in a live
+grant as its primary key. Refresh locks the grant row, replaces the current
+token pair and adds the new refresh-token hash in one transaction. Reuse
+of a rotated refresh token revokes the family. Revocation deletes the grant
+and cascades to its refresh-token history, indexed by `mcp_refresh_grant`.
+New grants sweep expired rows using `mcp_grant_expiry`.
+
+## MCP client registration
+
+The built-in OAuth authorization server keeps each dynamic registration in
+`mcp_client`. Its UUID primary key is the client ID. The row contains the
+client-supplied display name, exact registered redirect URIs as a text array,
+and the token endpoint authentication method. A confidential client receives
+a generated secret at registration and the row holds its SHA-256 hash.
+A public client has a null secret hash. Registration grants no access to an
+agent or project.
+
 ## Bootstrap
 
 On startup, after the migrations, the instance looks at `identity`. If the table

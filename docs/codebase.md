@@ -160,6 +160,10 @@ from the other side. The remote MCP adapter lives in the same host. `Http/McpEnd
 Streamable HTTP, `Http/McpOAuth.cs` authenticates the agent and
 `Http/McpTools.cs` binds tool arguments to an explicit set of named endpoints
 using the embedded HTTP contract. Those handlers invoke the same acts as the CLI.
+Client registration, authorization and token exchange are served by the same API.
+The web application signs the user in and displays the consent decision.
+The infrastructure stores client registrations and hashes of authorization
+codes and tokens in Postgres.
 
 ## The CLI is a client, not a layer
 
@@ -349,7 +353,7 @@ and leaves the notes a maintainer may have written.
 - **No shared types across the three languages.** Settled in ADR 0004 and ADR
   0003; the contract is `docs/api/openapi.json` and it is checked.
 - **No second read path and no second write path.** Every adapter — HTTP today,
-  MCP later — calls the same use cases.
+  MCP — calls the same use cases.
 - **No context split.** This is a single-context repository, and `src/` is laid
   out by layer rather than by bounded context.
 - **No generated code checked in.** The two API clients are generated at build

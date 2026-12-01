@@ -4,6 +4,7 @@ import { SignIn } from "@/session/SignIn";
 import { SessionProvider } from "@/session/Session";
 import { Activate } from "@/session/Activate";
 import { Recover } from "@/session/Recover";
+import { McpConsent } from "@/session/McpConsent";
 import { DeviceLogin } from "@/session/DeviceLogin";
 import { forgetDrafts } from "@/shared/storage";
 import { Shell } from "@/shell/Shell";
@@ -78,6 +79,10 @@ export function App() {
   // left here afterwards rather than sent to the overview.
   if (location.pathname === "/device" && standing.at === "known") return <DeviceLogin me={standing.me} />;
 
+  if (location.pathname === "/oauth/approve" && standing.at === "known") {
+    return <McpConsent key={location.search} query={location.search} me={standing.me} />;
+  }
+
   switch (standing.at) {
     case "asking":
       // Not a blank page: the frame of the sign-in screen is already the
@@ -109,7 +114,7 @@ export function App() {
       );
 
     case "stranger":
-      return <SignIn onSignedIn={(me) => { setStanding({ at: "known", me }); if (location.pathname !== "/device") navigate("/"); }} />;
+      return <SignIn onSignedIn={(me) => { setStanding({ at: "known", me }); if (location.pathname !== "/device" && location.pathname !== "/oauth/approve") navigate("/"); }} />;
 
     case "known":
       return (

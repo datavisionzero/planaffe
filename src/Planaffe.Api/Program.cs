@@ -41,6 +41,7 @@ if (mcp is not null)
 {
     builder.Services.AddMcpOAuth(mcp);
     builder.Services.AddSingleton<McpTools>();
+    if (mcp.External is null) builder.Services.AddMcpClientRegistry();
 }
 
 // Who may speak for the caller (docs/operations.md). Unset, nothing may, and
@@ -263,7 +264,7 @@ app.UseWhen(context => !McpEndpoint.IsMcp(context.Request.Path), rest =>
 {
     rest.UseMiddleware<ProjectScopeMiddleware>();
     rest.UseMiddleware<BrowserCsrfMiddleware>();
-    rest.UsePlanaffeIdempotency();
+    rest.UseWhen(http => !http.Request.Path.StartsWithSegments("/oauth"), api => api.UsePlanaffeIdempotency());
 });
 app.UseAuthorization();
 
@@ -274,6 +275,12 @@ app.MapMcp(mcp is not null);
 if (mcp is not null)
 {
     app.MapMcpResourceMetadata();
+    if (mcp.External is null)
+    {
+        app.MapMcpClientRegistration();
+        app.MapMcpConsent();
+        app.MapMcpTokenEndpoints();
+    }
 }
 
 app.MapInstance();

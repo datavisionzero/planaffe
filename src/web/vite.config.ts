@@ -68,7 +68,12 @@ export default defineConfig({
     // one of them is the screen and stays here; everything else is forwarded.
     // The served application makes the same decision, from the other side and
     // on the same headers (src/Planaffe.Api/Http/BrowserNavigation.cs).
-    proxy: Object.fromEntries(instanceRoutes.map((route) => [route, toInstance])),
+    proxy: {
+      ...Object.fromEntries(instanceRoutes.map((route) => [route, toInstance])),
+      "/.well-known": toInstance.target,
+      "/mcp": toInstance.target,
+      "^/oauth/(authorize|consent|register|token|revoke)(?:[/?]|$)": toInstance.target,
+    },
   },
 
   test: {

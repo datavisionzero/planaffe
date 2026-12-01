@@ -10,16 +10,24 @@ public sealed class McpOAuthSettings
 
     public required Uri Resource { get; init; }
     public required string Issuer { get; init; }
-    public required Uri IntrospectionEndpoint { get; init; }
-    public required string ClientId { get; init; }
-    public required string ClientSecret { get; init; }
-    public required IReadOnlyDictionary<string, Guid> Subjects { get; init; }
+    public ExternalIssuer? External { get; init; }
+
+    public sealed record ExternalIssuer(Uri IntrospectionEndpoint, string ClientId, string ClientSecret,
+        IReadOnlyDictionary<string, Guid> Subjects);
 
     public static McpOAuthSettings? FromConfiguration(IConfiguration configuration, Uri? publicUrl)
     {
         if (Variables.All(key => string.IsNullOrWhiteSpace(configuration[Prefix + key])))
         {
-            return null;
+            publicUrl ??= SiteOrigin(configuration["PLANAFFE_SITE_ADDRESS"]);
+            if (publicUrl is null || publicUrl.Scheme != "https") return null;
+            if (publicUrl.UserInfo.Length != 0)
+                throw new ArgumentException("PLANAFFE_PUBLIC_URL must be an HTTPS origin without user information.");
+            return new McpOAuthSettings
+            {
+                Resource = new Uri(publicUrl, "/mcp"),
+                Issuer = publicUrl.GetLeftPart(UriPartial.Authority),
+            };
         }
         foreach (var key in Variables)
         {
@@ -39,12 +47,17 @@ public sealed class McpOAuthSettings
         {
             Resource = new Uri(publicUrl, "/mcp"),
             Issuer = issuer, // RFC 8414 issuer comparisons use the exact configured string.
-            IntrospectionEndpoint = HttpsAddress(configuration[Prefix + "INTROSPECTION_URL"]!, "INTROSPECTION_URL"),
-            ClientId = configuration[Prefix + "CLIENT_ID"]!,
-            ClientSecret = configuration[Prefix + "CLIENT_SECRET"]!,
-            Subjects = ReadSubjects(configuration[Prefix + "SUBJECTS"]!),
+            External = new ExternalIssuer(HttpsAddress(configuration[Prefix + "INTROSPECTION_URL"]!, "INTROSPECTION_URL"),
+                configuration[Prefix + "CLIENT_ID"]!, configuration[Prefix + "CLIENT_SECRET"]!,
+                ReadSubjects(configuration[Prefix + "SUBJECTS"]!)),
         };
     }
+
+    // Compose already knows the public domain that Caddy obtains a certificate for.
+    // The host header on an incoming request never selects an OAuth issuer.
+    private static Uri? SiteOrigin(string? site) =>
+        !string.IsNullOrEmpty(site) && Uri.CheckHostName(site) == UriHostNameType.Dns
+            ? new Uri($"https://{site}") : null;
 
     private static Uri HttpsAddress(string value, string variable)
     {

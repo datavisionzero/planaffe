@@ -114,11 +114,16 @@ public sealed class LoginThrottle(TimeProvider clock)
     /// the sign-in counters on purpose: a machine that begins logins must not
     /// be able to lock a person out of the password screen.
     /// </summary>
-    public bool TryBeginDevice(string source, out TimeSpan retryAfter)
+    public bool TryBeginDevice(string source, out TimeSpan retryAfter) =>
+        TryBegin("device:" + source, out retryAfter);
+
+    public bool TryRegisterMcpClient(string source, out TimeSpan retryAfter) =>
+        TryBegin("mcp-register:" + source, out retryAfter);
+
+    private bool TryBegin(string key, out TimeSpan retryAfter)
     {
         lock (gate)
         {
-            var key = "device:" + source;
             retryAfter = TimeSpan.Zero;
             if (Count(key, Window) >= AddressLimit)
             {

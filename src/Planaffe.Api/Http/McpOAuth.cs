@@ -57,10 +57,10 @@ public static class McpOAuth
     }
 }
 
-/// <summary>Validates an access token against the configured issuer using RFC 7662.</summary>
+/// <summary>Authenticates a delegated MCP connection using its grant or the configured external issuer.</summary>
 internal sealed class McpOAuthHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder,
-    McpOAuthSettings settings, IHttpClientFactory clients, TimeProvider clock, ITokens tokens, IIdentities identities)
+    McpOAuthSettings settings, IHttpClientFactory clients, TimeProvider clock, ITokens tokens, IIdentities identities, IMcpGrants grants)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     private int _status = StatusCodes.Status401Unauthorized;
@@ -87,9 +87,15 @@ internal sealed class McpOAuthHandler(
 
         string secret = header.Parameter;
         var ct = Context.RequestAborted;
+        if (settings.External is not { } external)
+        {
+            var caller = await grants.AuthenticateAsync(secret, settings.Resource.AbsoluteUri, ct);
+            return caller is null ? Refuse(StatusCodes.Status401Unauthorized, "invalid_token") : Admit(caller);
+        }
+
         // The bootstrap token has no reserved prefix. Keep every local credential, including
         // a retired one, out of the external issuer's introspection request.
-        if (secret.StartsWith(TokenSecret.Prefix, StringComparison.Ordinal)
+        if (secret.StartsWith("mcp_", StringComparison.Ordinal) || secret.StartsWith(TokenSecret.Prefix, StringComparison.Ordinal)
             || TokenSecret.IsAcceptable(secret) && await tokens.FindByHashAsync(TokenSecret.HashOf(secret), ct) is not null)
         {
             return Refuse(StatusCodes.Status401Unauthorized, "invalid_token");
@@ -98,7 +104,7 @@ internal sealed class McpOAuthHandler(
         Introspection? token;
         try
         {
-            token = await InspectAsync(secret, ct);
+            token = await InspectAsync(external, secret, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException
             || ex is OperationCanceledException && !ct.IsCancellationRequested)
@@ -111,7 +117,7 @@ internal sealed class McpOAuthHandler(
             || !string.Equals(token.TokenType, "Bearer", StringComparison.OrdinalIgnoreCase)
             || !token.HasAudience(settings.Resource.AbsoluteUri)
             || token.Expires is null || token.Expires <= now || token.NotBefore > now
-            || token.Subject is null || !settings.Subjects.TryGetValue(token.Subject, out var tokenId))
+            || token.Subject is null || !external.Subjects.TryGetValue(token.Subject, out var tokenId))
         {
             return Refuse(StatusCodes.Status401Unauthorized, "invalid_token");
         }
@@ -128,17 +134,22 @@ internal sealed class McpOAuthHandler(
             return Refuse(StatusCodes.Status403Forbidden, "insufficient_scope");
         }
 
-        Context.Features.Set(Caller.Of(agent, local));
+        return Admit(Caller.Of(agent, local));
+    }
+
+    private AuthenticateResult Admit(Caller caller)
+    {
+        Context.Features.Set(caller);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, agent.Id.ToString())], Scheme.Name));
+            [new Claim(ClaimTypes.NameIdentifier, caller.Id.ToString())], Scheme.Name));
         return AuthenticateResult.Success(new AuthenticationTicket(principal, Scheme.Name));
     }
 
-    private async Task<Introspection?> InspectAsync(string secret, CancellationToken ct)
+    private async Task<Introspection?> InspectAsync(McpOAuthSettings.ExternalIssuer external, string secret, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, settings.IntrospectionEndpoint);
+        using var request = new HttpRequestMessage(HttpMethod.Post, external.IntrospectionEndpoint);
         // client_secret_basic encodes each component before joining them (RFC 6749 §2.3.1).
-        string credentials = WebUtility.UrlEncode(settings.ClientId) + ":" + WebUtility.UrlEncode(settings.ClientSecret);
+        string credentials = WebUtility.UrlEncode(external.ClientId) + ":" + WebUtility.UrlEncode(external.ClientSecret);
         request.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.ASCII.GetBytes(credentials)));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));

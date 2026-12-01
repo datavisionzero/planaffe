@@ -1,77 +1,57 @@
 # Connect a remote MCP client
 
-The API container serves MCP at `/mcp` over HTTPS. Each connection acts as a
-planaffe agent. Its owner determines the projects it can see. Spaces closed
-to agents stay hidden. The endpoint is disabled until OAuth is configured.
+Use the instance's HTTPS URL with `/mcp` appended. For example, an instance
+at `https://plan.example.org` serves MCP at `https://plan.example.org/mcp`.
+The same planaffe container handles discovery, browser sign-in, authorization,
+token renewal and tool calls.
 
-## Configure the authorization server
+## Connect
 
-Use an OAuth authorization server with authorization server metadata (RFC 8414)
-or OpenID Connect discovery, authorization code with PKCE S256, resource
-indicators (RFC 8707) and token introspection (RFC 7662).
+**Claude Desktop** — Open **Customize → Connectors → Add custom connector**,
+enter the MCP URL and choose **Connect**. Use **Register automatically** if
+asked how to register the OAuth client. Claude Desktop's remote connector
+connects from Anthropic's servers and needs a publicly reachable HTTPS URL
+on port 443. [Claude connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
-1. Register the exact public MCP URL, including `/mcp`, as the resource.
-   Define the delegated scope `planaffe:mcp` for it.
-2. Register the MCP client with its exact callback URI, or configure the
-   issuer to accept Client ID Metadata Documents for compatible clients. Enable
-   the authorization code grant and require S256. Grant the scope only to
-   the intended clients and users. Configure consent and refresh token rotation
-   at the issuer if refresh tokens are issued.
-3. Register a confidential client for the planaffe server to introspect tokens
-   using `client_secret_basic`. The introspection response for an authorized
-   access token must contain `active: true`, `token_type: Bearer`, the exact
-   issuer in `iss`, a stable user subject in `sub`, the MCP URL in `aud`, an
-   unexpired Unix timestamp in `exp`, and `planaffe:mcp` in the space-separated
-   `scope`. The server also honors `nbf`. Configure claim mappers to include
-   the subject and audience in introspection where necessary. Refresh tokens
-   must never introspect as valid bearer access tokens for this resource.
-
-For example, on Keycloak 26.8.2 the flow works with the
-`resource-indicators` feature enabled. Set the resource client's ID and its
-Resource URL to the full MCP URL. On the public MCP client, enable Standard
-Flow, select S256, attach the optional `planaffe:mcp` scope and configure
-audience and subject mappers to include their claims in token introspection.
-Use the confidential resource client's credentials for introspection.
-
-## Bind an identity and enable MCP
-
-As the intended owner, create an agent in planaffe or choose an existing one.
-Find its current token ID under `token.id` in `pa agent list --json`.
-The ID is a UUID. The token secret is unnecessary for MCP.
-
-In `deploy/.env`, set `PLANAFFE_SITE_ADDRESS` to the public hostname and
-`PLANAFFE_PUBLIC_URL` to its HTTPS origin. Set all five `PLANAFFE_MCP_*`
-variables shown in the example environment file. Set `ISSUER` to the exact
-issuer identifier, `INTROSPECTION_URL` to its introspection endpoint, and
-`CLIENT_ID` and `CLIENT_SECRET` to the server's introspection credentials.
-`PLANAFFE_MCP_SUBJECTS` is a JSON object mapping each issuer subject to the
-current token ID of the intended agent. For example, replace both placeholders
-in the following line with values from your issuer and instance.
-
-```dotenv
-PLANAFFE_MCP_SUBJECTS='{"<issuer subject>":"<agent token UUID>"}'
-```
-
-Recreate the service to apply the settings.
+**Claude Code** — Add the URL and sign in. In an interactive session,
+`/mcp` also provides the authentication action.
 
 ```sh
-docker compose -f deploy/docker-compose.yml up -d
-curl -fsS https://plan.example.org/.well-known/oauth-protected-resource/mcp
+claude mcp add --transport http planaffe https://plan.example.org/mcp
+claude mcp login planaffe
 ```
 
-The metadata must name your public MCP URL and issuer. A request to `/mcp`
-without credentials should receive HTTP 401 with a Bearer challenge containing
-`resource_metadata`. Revoking the agent token or disabling its owner takes
-effect on the next request. After rotating a token, update the binding to the
-new token ID and recreate the service.
+**Codex CLI** — Add the URL and follow the sign-in prompt. To start sign-in
+again, run the second command.
 
-## Connect and verify
+```sh
+codex mcp add planaffe --url https://plan.example.org/mcp
+codex mcp login planaffe
+```
 
-In the MCP client, choose **Streamable HTTP**, enter the public MCP URL and
-select OAuth. If using a pre-registered client, enter that client's ID and
-its credentials as appropriate. The client discovers the issuer, opens its
-sign-in page, and requests `planaffe:mcp` for the MCP resource. The
-introspection credentials stay on the planaffe server.
+Sign in on the planaffe page. Check the client name and callback address,
+choose an existing agent you own or let planaffe create an agent, and select
+**Allow access**. Each tool call uses that agent's project and space access.
+Revoking or rotating its token disconnects the corresponding OAuth grants.
+For independent revocation, use a separate agent for each connection.
+
+## Instance setup
+
+A public HTTPS installation configured as described in [the installation
+guide](install.md) already serves MCP. The built-in authorization server
+uses `PLANAFFE_PUBLIC_URL` as its canonical origin. With Compose, the
+bare domain in `PLANAFFE_SITE_ADDRESS` also supplies that origin when the
+public URL is unset. The plain HTTP trial has no remote OAuth endpoint.
+
+To check discovery, request
+`/.well-known/oauth-protected-resource/mcp`. The response names the
+MCP URL as its resource and the public origin as its authorization server.
+That origin serves `/.well-known/oauth-authorization-server`, including
+registration, authorization, token and revocation endpoints. Clients use the
+authorization code grant with PKCE S256. Access tokens last up to one hour,
+and each refresh replaces the previous refresh token within a 30-day grant.
+
+## Working through MCP
 
 Call `read_me` to check the agent identity and `list_projects` to check its
 visibility. Discover the tool names and argument schemas with `tools/list`.
@@ -93,3 +73,14 @@ the web application and CLI.
 The wire protocol and discovery rules follow the
 [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28)
 and its [authorization model](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+
+## Existing external OAuth deployments
+
+Installations with the five external-issuer variables from v0.17 continue
+to use their configured issuer. To switch to built-in sign-in, remove
+`PLANAFFE_MCP_ISSUER`, `PLANAFFE_MCP_INTROSPECTION_URL`,
+`PLANAFFE_MCP_CLIENT_ID`, `PLANAFFE_MCP_CLIENT_SECRET` and
+`PLANAFFE_MCP_SUBJECTS`, recreate the service, and reconnect the clients.
+Select the previous agent during consent to retain its identity and history.
+See the [external issuer setup for v0.17](https://github.com/datavisionzero/planaffe/blob/v0.17.0/docs/mcp.md)
+when maintaining that configuration.

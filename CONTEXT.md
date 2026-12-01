@@ -62,6 +62,13 @@ like the first, with the one it held revoked in the same breath — an agent has
 one token that works, and keeps the ones that no longer do.
 _Avoid_: API key, secret, service account, credential
 
+**MCP Grant**:
+A user's consent for one OAuth client to act as an agent they own through the
+instance's MCP endpoint. A grant carries the agent's current token ID. Rotating
+or revoking that **Agent Token** disconnects every grant bound to it. The
+client uses a short-lived access token and a rotating refresh token.
+_Avoid_: user token, browser session, project access
+
 **User Token**:
 A user's key to the CLI: it authenticates as the user and is no identity of its
 own — no name, no metadata, no back channel. Created by the user, shown once,

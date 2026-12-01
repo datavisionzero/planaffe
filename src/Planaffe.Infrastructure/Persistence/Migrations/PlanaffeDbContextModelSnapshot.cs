@@ -23,6 +23,37 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Planaffe.Application.Ports.RegisteredMcpClient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthenticationMethod")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("authentication_method");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.PrimitiveCollection<string[]>("RedirectUris")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("redirect_uris");
+
+                    b.Property<byte[]>("SecretHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mcp_client");
+
+                    b.ToTable("mcp_client", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Epics.Epic", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1328,6 +1359,86 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToView("issue_read", (string)null);
                 });
 
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.McpGrant", b =>
+                {
+                    b.Property<byte[]>("CodeHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("code_hash");
+
+                    b.Property<DateTimeOffset?>("AccessExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("access_expires_at");
+
+                    b.Property<byte[]>("AccessHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("access_hash");
+
+                    b.Property<Guid>("AgentTokenId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_token_id");
+
+                    b.Property<string>("Challenge")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("challenge");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("client_id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("RedirectUri")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("redirect_uri");
+
+                    b.Property<byte[]>("RefreshHash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("refresh_hash");
+
+                    b.Property<string>("Resource")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("resource");
+
+                    b.HasKey("CodeHash")
+                        .HasName("pk_mcp_grant");
+
+                    b.HasIndex("AccessHash")
+                        .IsUnique()
+                        .HasDatabaseName("mcp_grant_access")
+                        .HasFilter("access_hash is not null");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("mcp_grant_expiry");
+
+                    b.ToTable("mcp_grant", (string)null);
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.McpRefreshToken", b =>
+                {
+                    b.Property<byte[]>("Hash")
+                        .HasColumnType("bytea")
+                        .HasColumnName("hash");
+
+                    b.Property<byte[]>("Grant")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("grant_hash");
+
+                    b.HasKey("Hash")
+                        .HasName("pk_mcp_refresh_token");
+
+                    b.HasIndex("Grant")
+                        .HasDatabaseName("mcp_refresh_grant");
+
+                    b.ToTable("mcp_refresh_token", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Identities.Agent", b =>
                 {
                     b.HasBaseType("Planaffe.Domain.Identities.Identity");
@@ -1887,6 +1998,26 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_idempotency_identity");
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.McpGrant", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Identities.Token", null)
+                        .WithMany()
+                        .HasForeignKey("AgentTokenId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_mcp_grant_token");
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.McpRefreshToken", b =>
+                {
+                    b.HasOne("Planaffe.Infrastructure.Persistence.McpGrant", null)
+                        .WithMany()
+                        .HasForeignKey("Grant")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mcp_refresh_grant");
                 });
 
             modelBuilder.Entity("Planaffe.Domain.Identities.Agent", b =>
