@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -224,25 +225,26 @@ func (g *globals) logout(ctx context.Context) error {
 	if err != nil {
 		return client.Transport(err)
 	}
-	// A token the instance no longer knows is one this machine should stop
-	// holding either: the local half of a logout is worth doing regardless.
 	revoked := client.Check(resp.HTTPResponse, resp.Body)
-
-	settings, err := g.readSettings()
-	if err != nil {
-		return err
+	if revoked != nil {
+		var failure *client.Failure
+		if resp.StatusCode() != http.StatusUnauthorized || !errors.As(revoked, &failure) || failure.Problem.Code() != "unauthenticated" {
+			return revoked
+		}
+	} else if resp.StatusCode() != http.StatusNoContent {
+		return &client.Failure{Code: exit.Unexpected, Message: fmt.Sprintf("the instance answered %s while revoking this token; expected 204", resp.HTTPResponse.Status)}
 	}
-	if settings.TokenFile != "" {
-		if err := config.WriteTokenFile(settings.TokenFile, ""); err != nil {
+
+	if cfg.TokenFrom == config.Keychain {
+		if err := g.store().Delete(cfg.URL); err != nil {
 			return err
 		}
-		settings.TokenFile = ""
-	}
-	if err := g.store().Delete(cfg.URL); err != nil && !errors.Is(err, keychain.ErrUnavailable) {
-		return err
-	}
-	if err := g.writeSettings(settings); err != nil {
-		return err
+	} else {
+		// Keep the selected file as the credential source. Falling through to
+		// an older keychain entry would silently sign the next command in again.
+		if err := config.WriteTokenFile(cfg.TokenFrom, ""); err != nil {
+			return err
+		}
 	}
 
 	if revoked != nil {

@@ -422,6 +422,92 @@ func TestLogoutRevokesTheTokenAndForgetsIt(t *testing.T) {
 	}
 }
 
+func TestLogoutWithAnInstanceOverridePreservesTheSavedLogin(t *testing.T) {
+	server := httptest.NewServer((&theInstance{version: "0.0.0-dev"}).handler())
+	defer server.Close()
+	s := newSession(t, server, map[string]string{config.EnvURL: server.URL})
+	s.store.entries[server.URL] = "keychain-token"
+	saved := config.Settings{Instance: "https://saved.example", TokenFile: filepath.Join(t.TempDir(), "token")}
+	if err := config.WriteTokenFile(saved.TokenFile, "saved-token"); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.WriteSettings(s.settings, saved); err != nil {
+		t.Fatal(err)
+	}
+
+	if code, _, stderr := s.run("logout"); code != exit.OK {
+		t.Fatalf("code %d, stderr %q", code, stderr)
+	}
+	if settings, err := config.ReadSettings(s.settings); err != nil || settings != saved {
+		t.Fatalf("saved login changed: %+v, %v", settings, err)
+	}
+	if token, err := config.ReadTokenFile(saved.TokenFile); err != nil || token != "saved-token" {
+		t.Fatalf("saved token changed: %q, %v", token, err)
+	}
+	if _, found := s.store.entries[server.URL]; found {
+		t.Fatal("the selected instance's token is still in the keychain")
+	}
+}
+
+func TestFileLogoutClearsOnlyTheSelectedCredential(t *testing.T) {
+	server := httptest.NewServer((&theInstance{version: "0.0.0-dev"}).handler())
+	defer server.Close()
+	s := newSession(t, server, nil)
+	s.store.entries[server.URL] = "older-keychain-entry"
+	path := filepath.Join(t.TempDir(), "token")
+	if code, _, stderr := s.run("login", "--url", server.URL, "--token-file", path); code != exit.OK {
+		t.Fatalf("login: code %d, stderr %q", code, stderr)
+	}
+	if code, _, stderr := s.run("logout"); code != exit.OK {
+		t.Fatalf("logout: code %d, stderr %q", code, stderr)
+	}
+	if body, err := os.ReadFile(path); err != nil || len(bytes.TrimSpace(body)) != 0 {
+		t.Fatal("the selected token file should be empty")
+	}
+	if s.store.entries[server.URL] != "older-keychain-entry" {
+		t.Fatal("logout removed a different keychain entry")
+	}
+	if code, _, stderr := s.run("me"); code != exit.Usage || !strings.Contains(stderr, "is empty") {
+		t.Fatalf("expected the machine to be signed out: code %d, stderr %q", code, stderr)
+	}
+}
+
+func TestLogoutForgetsOnlyAfterRevocationOrAnUnknownToken(t *testing.T) {
+	cases := []struct {
+		name      string
+		status    int
+		body      string
+		wantCode  int
+		forgotten bool
+	}{
+		{"unavailable", http.StatusServiceUnavailable, "", exit.Unexpected, false},
+		{"unexpected success", http.StatusOK, "{}", exit.Unexpected, false},
+		{"proxy challenge", http.StatusUnauthorized, "", exit.Denied, false},
+		{"already revoked", http.StatusUnauthorized, `{"type":"/problems/unauthenticated","status":401}`, exit.OK, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if c.body != "" {
+					w.Header().Set("Content-Type", "application/json")
+				}
+				w.WriteHeader(c.status)
+				_, _ = w.Write([]byte(c.body))
+			}))
+			defer server.Close()
+			s := newSession(t, server, map[string]string{config.EnvURL: server.URL})
+			s.store.entries[server.URL] = "keychain-token"
+
+			if code, _, stderr := s.run("logout"); code != c.wantCode {
+				t.Fatalf("code %d, stderr %q", code, stderr)
+			}
+			if _, found := s.store.entries[server.URL]; found == c.forgotten {
+				t.Fatalf("token present: %v, want forgotten: %v", found, c.forgotten)
+			}
+		})
+	}
+}
+
 func TestLogoutRefusesATokenPaDidNotPutThere(t *testing.T) {
 	instance := &theInstance{version: "0.0.0-dev"}
 	server := httptest.NewServer(instance.handler())

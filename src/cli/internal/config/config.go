@@ -132,7 +132,7 @@ func (in Input) resolveURL() (address string, from string, err error) {
 // the refusal points at what has to change.
 func CheckURL(address, source string) (string, error) {
 	address = strings.TrimRight(strings.TrimSpace(address), "/")
-	if u, err := url.Parse(address); err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") {
+	if u, err := url.Parse(address); err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return "", &UsageError{fmt.Sprintf(
 			"%s is %q; it has to be an absolute http or https address.", source, address)}
 	}
@@ -151,7 +151,10 @@ func (in Input) ResolveToken(address string) (token string, from string, err err
 		return value, EnvToken, nil
 	}
 
-	if path := strings.TrimSpace(in.Settings.TokenFile); path != "" {
+	// A token file belongs to the instance whose login wrote it. An address
+	// override may still select a keychain entry for that other instance.
+	savedInstance := strings.TrimRight(strings.TrimSpace(in.Settings.Instance), "/")
+	if path := strings.TrimSpace(in.Settings.TokenFile); path != "" && address == savedInstance {
 		value, err := ReadTokenFile(path)
 		if err != nil {
 			return "", "", err

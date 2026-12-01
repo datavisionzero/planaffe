@@ -104,6 +104,40 @@ func TestATokenFileComesBeforeTheKeychainAndRefusesLooseModes(t *testing.T) {
 	}
 }
 
+func TestTokenFileBelongsToTheSavedInstance(t *testing.T) {
+	input := Input{
+		Getenv: env(map[string]string{EnvURL: "https://other.example"}),
+		Dir:    t.TempDir(),
+		Settings: Settings{
+			Instance:  "https://saved.example",
+			TokenFile: filepath.Join(t.TempDir(), "saved-token"),
+		},
+		ReadKeychain: func(instance string) (string, error) {
+			if instance != "https://other.example" {
+				t.Fatalf("unexpected keychain lookup for %q", instance)
+			}
+			return "other-token", nil
+		},
+	}
+	cfg, err := Resolve(input)
+	if err != nil || cfg.TokenFrom != Keychain || cfg.Token != "other-token" {
+		t.Fatalf("expected the selected instance's keychain entry, got %+v, %v", cfg, err)
+	}
+
+	input.ReadKeychain = nil
+	if _, err := Resolve(input); err == nil || !strings.Contains(err.Error(), "no token for https://other.example") {
+		t.Fatalf("expected the selected instance to require authentication, got %v", err)
+	}
+}
+
+func TestInstanceURLRequiresAHost(t *testing.T) {
+	for _, address := range []string{"http:/path", "https:instance", "http://:1234"} {
+		if _, err := CheckURL(address, EnvURL); err == nil {
+			t.Errorf("accepted an address without a host: %q", address)
+		}
+	}
+}
+
 func TestProjectFileIsFoundUpwardsAndParsed(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, FileName), []byte("# the project of this repository\nproject = plan\nrepo = repo/api\n"), 0o644); err != nil {

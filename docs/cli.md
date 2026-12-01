@@ -19,7 +19,8 @@ Two environment variables, two files, and one login:
 
 **The ladder is fixed, and `pa me` says which rung answered.** The address is
 `PLANAFFE_URL`, then the instance `pa login` wrote down. The token is
-`PLANAFFE_TOKEN`, then a token file the user named out loud, then the keychain.
+`PLANAFFE_TOKEN`, then the token file saved by `pa login` for that instance, then
+the keychain entry for that instance.
 
 The environment wins, always. That is how an agent receives its own token, how
 CI holds one and how a container is told who it is — so a `pa login` on the
@@ -242,7 +243,9 @@ unknown. What it collects is an ordinary user token; the secret is never
 printed, not even under `--json`. Where there is no keychain — a headless Linux
 without a Secret Service, most often — it says so, **writes nothing**, and names
 the two ways on. `logout` refuses a token that came from `PLANAFFE_TOKEN`: `pa`
-did not put it there, and it is most likely an agent's.
+did not put it there, and it is most likely an agent's. If revocation fails,
+`pa logout` keeps the local token for a retry. A successful revocation or an
+instance response identifying the token as unknown clears the local login.
 
 An explicit `--url` is where the login goes, even with `PLANAFFE_URL` set:
 "the environment wins" decides which identity a run acts as, not the target of
