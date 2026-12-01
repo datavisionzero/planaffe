@@ -17,6 +17,24 @@ public sealed class IssueEndpointTests(PostgresFixture postgres)
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Null_items_and_null_blocker_references_refuse_the_whole_create()
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var admin = await Ready(instance);
+        foreach (var invalid in new object?[] { null, new { title = "Blocked", blocked_by = new string?[] { null } } })
+        {
+            using var response = await admin.PostAsJsonAsync("/issues", new
+            {
+                project = "PLAN",
+                issues = new object?[] { new { title = "Valid" }, invalid },
+            }, Ct);
+            await ProjectEndpointTests.Problem(response, HttpStatusCode.BadRequest, "validation");
+        }
+        var listed = await admin.GetFromJsonAsync<JsonElement>("/issues?project=PLAN", Ct);
+        Assert.Equal(0, listed.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
     public async Task Seven_wired_up_issues_round_trip_as_seven_complete_issues()
     {
         await using var instance = await AnInstance.BootstrappedAsync(postgres);

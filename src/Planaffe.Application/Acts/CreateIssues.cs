@@ -76,8 +76,8 @@ public sealed class CreateIssues(
 
         for (var i = 0; i < request.Issues.Count; i++)
         {
-            var item = request.Issues[i];
             var field = $"issues[{i}]";
+            var item = request.Issues[i] ?? throw Refusal.Validation(field, "An issue must be an object.");
 
             if (item.Ref is not null && !refs.Add(item.Ref))
             {
@@ -276,7 +276,7 @@ public sealed class CreateIssues(
     private async Task<(Guid Id, string Key, Issue? Local)> ResolveAsync(
         string target, Dictionary<string, Issue> byRef, Project project, string field, CancellationToken cancellationToken)
     {
-        if (byRef.TryGetValue(target, out var local))
+        if (target is not null && byRef.TryGetValue(target, out var local))
         {
             return (local.Id, local.Key(project.Key), local);
         }

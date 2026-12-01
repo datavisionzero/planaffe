@@ -56,13 +56,13 @@ public sealed class DeleteIssue(
         var row = await issues.LiveAsync(key, settings, cancellationToken);
         await scope.RequireAsync(row.ProjectId, cancellationToken);
 
+        var issue = await issues.LoadForWriteAsync(row.Id, cancellationToken)
+            ?? throw new Refusal(RefusalCode.NotFound, $"No issue {key}.");
+
         if (await issues.HasSubIssuesAsync(row.Id, cancellationToken))
         {
             throw new Refusal(RefusalCode.HasSubIssues, $"{row.Key} has sub-issues; detach or delete them first.");
         }
-
-        var issue = await issues.LoadForWriteAsync(row.Id, cancellationToken)
-                ?? throw new Refusal(RefusalCode.NotFound, $"No issue {key}.");
 
         if (await releases.InPublishedAsync(row.Id, cancellationToken))
         {

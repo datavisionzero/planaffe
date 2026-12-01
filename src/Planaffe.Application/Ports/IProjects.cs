@@ -19,8 +19,8 @@ public interface IProjects
     /// <summary>Whether the key is taken, by a live project or by one waiting out its grace period.</summary>
     Task<bool> KeyTakenAsync(string key, CancellationToken cancellationToken);
 
-    /// <summary>Every live project, by key.</summary>
-    Task<IReadOnlyList<Project>> ListAsync(CancellationToken cancellationToken);
+    /// <summary>Live projects accessible to the user, by key.</summary>
+    Task<IReadOnlyList<Project>> ListAsync(Guid userId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Project>> ListAllAsync(CancellationToken cancellationToken);
 
     /// <summary>The project and its first labels in one transaction.</summary>

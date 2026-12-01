@@ -7,15 +7,12 @@ public sealed record ProjectGroupShape(Guid Id, string Name, string? Description
 {
     public static ProjectGroupShape Of(ProjectGroup group) => new(group.Id, group.Name, group.Description);
 }
-public sealed class ProjectGroupActs(ICallerIdentity identity, IProjectGroups groups, IProjects projects, ProjectScope scope)
+public sealed class ProjectGroupActs(ICallerIdentity identity, IProjectGroups groups, ProjectScope scope)
 {
     public async Task<IReadOnlyList<ProjectGroupShape>> ListAsync(CancellationToken ct)
     {
-        var all = await groups.ListAsync(ct);
-        if (identity.Caller.Administrator) return all.Select(ProjectGroupShape.Of).ToArray();
-        var ids = await scope.ProjectIdsAsync(ct);
-        var visible = (await projects.ListAsync(ct)).Where(p => ids.Contains(p.Id)).Select(p => p.GroupId).ToHashSet();
-        return all.Where(g => visible.Contains(g.Id)).Select(ProjectGroupShape.Of).ToArray();
+        var visible = await groups.ListAsync(identity.Caller.Administrator ? null : scope.UserId, ct);
+        return visible.Select(ProjectGroupShape.Of).ToArray();
     }
     public async Task<ProjectGroupShape> SaveAsync(Guid? id, string? name, string? description, CancellationToken ct)
     {

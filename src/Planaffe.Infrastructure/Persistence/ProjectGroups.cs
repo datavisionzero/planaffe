@@ -7,7 +7,17 @@ namespace Planaffe.Infrastructure.Persistence;
 
 public sealed class ProjectGroups(PlanaffeDbContext context) : IProjectGroups
 {
-    public async Task<IReadOnlyList<ProjectGroup>> ListAsync(CancellationToken ct) => await context.Set<ProjectGroup>().OrderBy(g => g.Name).ToListAsync(ct);
+    public async Task<IReadOnlyList<ProjectGroup>> ListAsync(Guid? userId, CancellationToken ct)
+    {
+        var groups = context.Set<ProjectGroup>().AsNoTracking();
+        if (userId is { } user)
+        {
+            var visible = Projects.VisibleTo(context, user);
+            groups = groups.Where(group => visible.Any(project => project.GroupId == group.Id));
+        }
+        return await groups.OrderBy(group => group.Name).ToListAsync(ct);
+    }
+
     public Task<ProjectGroup?> FindAsync(Guid id, CancellationToken ct) => context.Set<ProjectGroup>().SingleOrDefaultAsync(g => g.Id == id, ct);
     public async Task SaveAsync(ProjectGroup group, bool create, CancellationToken ct)
     {

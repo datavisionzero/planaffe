@@ -112,7 +112,7 @@ public sealed class BulkIssueEndpointTests(PostgresFixture postgres)
             await admin.PatchAsJsonAsync("/issues", new { keys = Array.Empty<string>(), changes = new { title = "x" } }, Ct),
             HttpStatusCode.BadRequest, "validation");
         await ProjectEndpointTests.Problem(
-            await admin.PatchAsJsonAsync("/issues", new { keys = new[] { "PLAN-1", "plan-1" }, changes = new { title = "x" } }, Ct),
+            await admin.PatchAsJsonAsync("/issues", new { keys = new[] { "PLAN-1", " plan-1 " }, changes = new { title = "x" } }, Ct),
             HttpStatusCode.BadRequest, "validation");
         await ProjectEndpointTests.Problem(
             await admin.PatchAsJsonAsync("/issues", new { keys = Enumerable.Range(1, 101).Select(i => $"PLAN-{i}").ToArray(), changes = new { title = "x" } }, Ct),

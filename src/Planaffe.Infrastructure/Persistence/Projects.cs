@@ -22,8 +22,14 @@ public sealed class Projects(PlanaffeDbContext context) : IProjects
     public Task<bool> KeyTakenAsync(string key, CancellationToken cancellationToken) =>
         context.Projects.AnyAsync(p => p.Key == key, cancellationToken);
 
-    public async Task<IReadOnlyList<Project>> ListAsync(CancellationToken cancellationToken) =>
-        await context.Projects.Where(p => p.DeletedAt == null).OrderBy(p => p.Key).ToListAsync(cancellationToken);
+    internal static IQueryable<Project> VisibleTo(PlanaffeDbContext context, Guid userId) =>
+        from project in context.Projects
+        join access in context.ProjectAccesses on project.Id equals access.ProjectId
+        where access.UserId == userId && project.DeletedAt == null
+        select project;
+
+    public async Task<IReadOnlyList<Project>> ListAsync(Guid userId, CancellationToken cancellationToken) =>
+        await VisibleTo(context, userId).AsNoTracking().OrderBy(p => p.Key).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Project>> ListAllAsync(CancellationToken cancellationToken) =>
         await context.Projects.OrderBy(p => p.Key).ToListAsync(cancellationToken);

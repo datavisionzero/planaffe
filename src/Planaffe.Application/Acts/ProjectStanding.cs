@@ -50,8 +50,7 @@ public sealed class ReadStanding(
     public async Task<OverviewShape> ExecuteAsync(CancellationToken cancellationToken)
     {
         var caller = callerIdentity.Caller;
-        var ids = await scope.ProjectIdsAsync(cancellationToken);
-        var mine = (await projects.ListAsync(cancellationToken)).Where(project => ids.Contains(project.Id)).ToArray();
+        var mine = await projects.ListAsync(scope.UserId, cancellationToken);
 
         var rows = await issues.StandingAsync(
             [.. mine.Select(project => new StandingScope(project.Id, project.TriageRequired))], caller.Id, cancellationToken);

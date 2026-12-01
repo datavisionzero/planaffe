@@ -113,20 +113,11 @@ public sealed class CreateProject(ICallerIdentity callerIdentity, IProjects proj
     }
 }
 
-/// <summary>Every project the caller sees — in cut one, every live project.</summary>
-public sealed class ListProjects(ICallerIdentity callerIdentity, IProjects projects, IProjectAccess access)
+/// <summary>Every live project the caller can access.</summary>
+public sealed class ListProjects(ProjectScope scope, IProjects projects)
 {
-    public async Task<IReadOnlyList<ProjectShape>> ExecuteAsync(CancellationToken cancellationToken)
-    {
-        var ids = await access.ProjectIdsAsync(callerIdentity.Caller.OwnerId ?? callerIdentity.Caller.Id, cancellationToken);
-
-        return
-        [
-            .. (await projects.ListAsync(cancellationToken))
-                .Where(project => ids.Contains(project.Id))
-                .Select(ProjectShape.Of),
-        ];
-    }
+    public async Task<IReadOnlyList<ProjectShape>> ExecuteAsync(CancellationToken cancellationToken) =>
+        [.. (await projects.ListAsync(scope.UserId, cancellationToken)).Select(ProjectShape.Of)];
 }
 
 public sealed class ReadProject(IProjects projects, ProjectScope scope, InstanceSettings settings)

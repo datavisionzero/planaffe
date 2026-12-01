@@ -1,16 +1,20 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Planaffe.Infrastructure.Persistence;
 
 namespace Planaffe.IntegrationTests;
 
 /// <summary>
 /// Two writers racing for one row, where the second has to see what the first
 /// did. Each act reads the row before its transaction and again under the
-/// lock; the second read is the one every guard runs against, and these fail
-/// when it answers with the copy from before the lock. A race is not
-/// scheduled, so each case runs several rounds, and a single round that let
-/// both writers through is enough.
+/// lock. The hierarchy cases schedule a competing write just before that lock.
 /// </summary>
 [Collection(nameof(PostgresCollection))]
 public sealed class LostUpdateTests(PostgresFixture postgres)
@@ -18,6 +22,75 @@ public sealed class LostUpdateTests(PostgresFixture postgres)
     private const int Rounds = 8;
 
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
+
+    [Theory]
+    [InlineData(true, "has-sub-issues")]
+    [InlineData(false, "epic-inherited")]
+    public async Task An_issue_write_checks_the_hierarchy_after_a_concurrent_attachment(bool delete, string code)
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var admin = await Project(instance);
+        await Issues(admin, new { title = "Parent" }, new { title = "Child" });
+
+        await using var delayed = WithWriteBeforeIssueLock(instance, async () =>
+        {
+            using var changed = await admin.PatchAsJsonAsync("/issues/PLAN-2", new { parent = "PLAN-1" }, Ct);
+            changed.EnsureSuccessStatusCode();
+        });
+        using var client = delayed.CreateClient();
+        client.DefaultRequestHeaders.Authorization = admin.DefaultRequestHeaders.Authorization;
+
+        using var response = delete
+            ? await client.DeleteAsync("/issues/PLAN-1", Ct)
+            : await client.PatchAsJsonAsync("/issues/PLAN-2", new { epic = (string?)null }, Ct);
+        await ProjectEndpointTests.Problem(response, HttpStatusCode.UnprocessableEntity, code);
+    }
+
+    [Fact]
+    public async Task An_epic_change_leaves_a_concurrently_detached_child_in_its_own_epic()
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var admin = await Project(instance);
+        await Issues(admin, new { title = "Parent", @ref = "parent" }, new { title = "Child", parent = "parent" });
+        using var created = await admin.PostAsJsonAsync("/epics", new { project = "PLAN", title = "Backend" }, Ct);
+        created.EnsureSuccessStatusCode();
+
+        await using var delayed = WithWriteBeforeIssueLock(instance, async () =>
+        {
+            using var changed = await admin.PatchAsJsonAsync("/issues/PLAN-2", new { parent = (string?)null }, Ct);
+            changed.EnsureSuccessStatusCode();
+        }, occurrence: 2);
+        using var client = delayed.CreateClient();
+        client.DefaultRequestHeaders.Authorization = admin.DefaultRequestHeaders.Authorization;
+        using var update = await client.PatchAsJsonAsync("/issues/PLAN-1", new { epic = "PLAN-E1" }, Ct);
+        update.EnsureSuccessStatusCode();
+        var child = await admin.GetFromJsonAsync<JsonElement>("/issues/PLAN-2", Ct);
+        Assert.Equal(JsonValueKind.Null, child.GetProperty("parent").ValueKind);
+        Assert.Equal(JsonValueKind.Null, child.GetProperty("epic").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_guarded_issue_edit_returns_the_winning_edit_with_the_conflict()
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var admin = await Project(instance);
+        await Issues(admin, new { title = "Before" });
+        var before = await admin.GetFromJsonAsync<JsonElement>("/issues/PLAN-1", Ct);
+        var version = before.GetProperty("updated_at").GetString()!;
+        await using var delayed = WithWriteBeforeIssueLock(instance, async () =>
+        {
+            using var changed = await Guarded(admin, "/issues/PLAN-1", version, new { title = "Winning edit" });
+            changed.EnsureSuccessStatusCode();
+        });
+        using var client = delayed.CreateClient();
+        client.DefaultRequestHeaders.Authorization = admin.DefaultRequestHeaders.Authorization;
+        using var response = await Guarded(client, "/issues/PLAN-1", version, new { title = "Stale edit" });
+        var stale = await ProjectEndpointTests.Problem(response, HttpStatusCode.PreconditionFailed, "stale");
+        var current = stale.GetProperty("current");
+        Assert.Equal("Winning edit", current.GetProperty("title").GetString());
+        var persisted = await admin.GetFromJsonAsync<JsonElement>("/issues/PLAN-1", Ct);
+        Assert.Equal(persisted.GetProperty("updated_at").GetString(), current.GetProperty("updated_at").GetString());
+    }
 
     [Fact]
     public async Task Two_guarded_edits_of_one_epic_let_exactly_one_through()
@@ -107,6 +180,30 @@ public sealed class LostUpdateTests(PostgresFixture postgres)
             await ProjectEndpointTests.Problem(
                 Assert.Single(answers, a => a.StatusCode != HttpStatusCode.NoContent), HttpStatusCode.NotFound, "not-found");
             Dispose(answers);
+        }
+    }
+
+    private static WebApplicationFactory<Program> WithWriteBeforeIssueLock(AnInstance instance, Func<Task> write, int occurrence = 1)
+    {
+        var interceptor = new BeforeIssueLock(write, occurrence);
+        return instance.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.ConfigureDbContext<PlanaffeDbContext>(options => options.AddInterceptors(interceptor))));
+    }
+
+    private sealed class BeforeIssueLock(Func<Task> write, int occurrence) : DbCommandInterceptor
+    {
+        private int _locks;
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.StartsWith("select id from issue ", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.EndsWith("for update", StringComparison.OrdinalIgnoreCase)
+                && Interlocked.Increment(ref _locks) == occurrence)
+            {
+                await write();
+            }
+            return result;
         }
     }
 

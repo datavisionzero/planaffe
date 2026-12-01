@@ -69,12 +69,12 @@ public sealed class ChangeIssue(
     public async Task<ChangedIssues> ExecuteManyAsync(
         IReadOnlyList<string>? keys, IssueChanges changes, CancellationToken cancellationToken)
     {
-        Paging.BulkKeys(keys);
+        var checkedKeys = Paging.BulkKeys(keys);
 
         var rows = await transactions.RunAsync(async () =>
         {
-            var changed = new List<IssueRow>(keys!.Count);
-            foreach (var key in keys)
+            var changed = new List<IssueRow>(checkedKeys.Count);
+            foreach (var key in checkedKeys)
             {
                 try
                 {
@@ -133,13 +133,6 @@ public sealed class ChangeIssue(
             ? await ParentAsync(changes.Parent, cancellationToken)
             : null;
 
-        // Against the parent the issue has after this change: `parent: null`
-        // with an epic detaches first and then attaches.
-        if (changes.EpicGiven && (changes.ParentGiven ? parentRow is not null : before.ParentId is not null))
-        {
-            throw new Refusal(RefusalCode.EpicInherited, "A sub-issue's epic follows its parent.");
-        }
-
         // A new parent is locked with the issue, the lower id first, so that
         // two writes that would each add a level — X under P, P under Q —
         // meet on P's row and the second sees the first.
@@ -159,12 +152,20 @@ public sealed class ChangeIssue(
                 ?? throw Refusal.Validation("parent", $"No issue {parentRow.Key}.");
         }
 
+        // Against the parent the issue has after this change: `parent: null`
+        // with an epic detaches first and then attaches.
+        if (changes.EpicGiven && (changes.ParentGiven ? parentRow is not null : issue.ParentId is not null))
+        {
+            throw new Refusal(RefusalCode.EpicInherited, "A sub-issue's epic follows its parent.");
+        }
+
         if (expected is { } version && issue.UpdatedAt != version)
         {
+            var current = await issues.LiveAsync(key, settings, cancellationToken);
             throw new Refusal(
                 RefusalCode.Stale,
                 $"{before.Key} changed at {issue.UpdatedAt:yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'}; you last read it at {version:yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'}.",
-                new Dictionary<string, object?> { ["current"] = await assembler.CompleteAsync(before, cancellationToken) });
+                new Dictionary<string, object?> { ["current"] = await assembler.CompleteAsync(current, cancellationToken) });
         }
 
         var now = clock.GetUtcNow();
@@ -286,8 +287,13 @@ public sealed class ChangeIssue(
 
             foreach (var childRow in await issues.SubIssuesOfAsync(issue.Id, cancellationToken))
             {
-                var child = await issues.LoadForWriteAsync(childRow.Id, cancellationToken)
-                    ?? throw new InvalidOperationException($"Sub-issue {childRow.Key} vanished under its parent's write.");
+                var child = await issues.LoadForWriteAsync(childRow.Id, cancellationToken);
+                if (child is null || child.ParentId != issue.Id)
+                {
+                    // A concurrent delete or reparent can finish before the child's lock.
+                    continue;
+                }
+
                 child.AttachTo(epic?.Id, now);
                 history.Add(HistoryEntry.OnIssue(child.Id, caller.Id, now, HistoryField.Epic,
                     old is null ? null : EpicKey.Of(project.Key, old.Number),

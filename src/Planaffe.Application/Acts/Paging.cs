@@ -29,7 +29,7 @@ internal static class Paging
         {
             throw new Refusal(RefusalCode.TooMany, $"At most {CreateIssues.MaximumPerRequest} issue keys in one request.");
         }
-        if (keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() != keys.Count)
+        if (keys.Select(key => key?.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != keys.Count)
         {
             throw Refusal.Validation("keys", "An issue key may occur only once.");
         }
