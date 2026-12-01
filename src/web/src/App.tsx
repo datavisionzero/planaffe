@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api, whenSignedOut, type Me } from "@/api/client";
 import { SignIn } from "@/session/SignIn";
 import { SessionProvider } from "@/session/Session";
 import { Activate } from "@/session/Activate";
 import { Recover } from "@/session/Recover";
-import { McpConsent } from "@/session/McpConsent";
 import { DeviceLogin } from "@/session/DeviceLogin";
 import { forgetDrafts } from "@/shared/storage";
 import { Shell } from "@/shell/Shell";
 import { useLocation, useNavigate } from "react-router";
+
+const McpConsent = lazy(() => import("@/session/McpConsent").then(module => ({ default: module.McpConsent })));
 
 /**
  * Whether this browser is somebody, which decides the first screen.
@@ -80,7 +81,11 @@ export function App() {
   if (location.pathname === "/device" && standing.at === "known") return <DeviceLogin me={standing.me} />;
 
   if (location.pathname === "/oauth/approve" && standing.at === "known") {
-    return <McpConsent key={location.search} query={location.search} me={standing.me} />;
+    return (
+      <Suspense fallback={<p role="status">Loading the authorization request…</p>}>
+        <McpConsent key={location.search} query={location.search} me={standing.me} />
+      </Suspense>
+    );
   }
 
   switch (standing.at) {
