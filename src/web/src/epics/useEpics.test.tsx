@@ -1,10 +1,32 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { useLabels } from "@/projects/useLabels";
+import { forgetLabels, useLabels } from "@/projects/useLabels";
 import { installInstance } from "@/shared/testing";
 import { useEpics } from "./useEpics";
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("keeps a late label creation out of the next session's cache", async () => {
+  let created!: () => void;
+  const pending = new Promise<void>((resolve) => { created = resolve; });
+  let visible = "first-session";
+  installInstance({
+    "GET /projects/PLAN/labels": () => [{ name: visible, group: null, description: null }],
+    "POST /projects/PLAN/labels": async () => {
+      await pending;
+      return { name: "previous-session", group: null, description: null };
+    },
+  });
+  const previous = renderHook(() => useLabels("PLAN"));
+  await waitFor(() => expect(previous.result.current.labels[0]?.name).toBe("first-session"));
+  const saving = previous.result.current.create("previous-session");
+  previous.unmount();
+  visible = "next-session";
+  forgetLabels();
+  await act(async () => { created(); await saving; });
+  const next = renderHook(() => useLabels("PLAN"));
+  await waitFor(() => expect(next.result.current.labels.map(label => label.name)).toEqual(["next-session"]));
+});
 
 function anEpic(key: string) {
   return { key, project: key.slice(0, key.indexOf("-")), title: `Epic ${key}`, status: "open" };

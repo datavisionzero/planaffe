@@ -21,7 +21,6 @@ import { SpaceSettingsView } from "@/spaces/SpaceSettingsView";
 import { SpacesView } from "@/spaces/SpacesView";
 import { SpaceView } from "@/spaces/SpaceView";
 import { useSpaceState, useTreeState } from "@/spaces/useSpaces";
-import { AdminView } from "@/settings/AdminView";
 import { AccountMenu } from "./AccountMenu";
 import { AppSidebar, type Area } from "./AppSidebar";
 import { AttentionContext } from "./attention";
@@ -52,6 +51,7 @@ const ReleaseView = lazy(() => import("@/releases/ReleaseView").then((module) =>
 const ProjectSettingsView = lazy(() => import("@/settings/ProjectSettingsView").then((module) => ({ default: module.ProjectSettingsView })));
 const PageView = lazy(() => import("@/spaces/PageView").then((module) => ({ default: module.PageView })));
 const NewPageView = lazy(() => import("@/spaces/NewPageView").then((module) => ({ default: module.NewPageView })));
+const AdminView = lazy(() => import("@/settings/AdminView").then((module) => ({ default: module.AdminView })));
 
 /**
  * The application shell of ADR 0006: the frame every screen sits in, rendered
@@ -185,7 +185,7 @@ export function Shell() {
             <ProjectSwitcher
               projects={projects}
               current={current}
-              viewPath={currentView}
+              viewPath={current === undefined ? "ready" : currentView}
               open={switcherOpen}
               onOpenChange={setSwitcherOpen}
               reload={list.reload}
@@ -220,7 +220,7 @@ export function Shell() {
         <Routes>
           <Route path="/" element={<Landing projects={projects} />} />
           <Route path="/settings/*" element={<SettingsView />} />
-          <Route path="/admin/*" element={<AdminView />} />
+          <Route path="/admin/*" element={<Suspense fallback={<Busy title="Loading the screen…" />}><AdminView /></Suspense>} />
           <Route path="/projects" element={<OverviewView />} />
           <Route path="/spaces" element={<SpacesView />} />
           <Route path="/spaces/:name" element={<SpaceView />} />

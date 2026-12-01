@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api, whenSignedOut, type Me } from "@/api/client";
-import { SignIn } from "@/session/SignIn";
+import { AuthFrame, SignIn } from "@/session/SignIn";
+import { Button } from "@/components/ui/button";
 import { SessionProvider } from "@/session/Session";
 import { Activate } from "@/session/Activate";
 import { Recover } from "@/session/Recover";
 import { DeviceLogin } from "@/session/DeviceLogin";
 import { forgetDrafts } from "@/shared/storage";
+import { forgetLabels } from "@/projects/useLabels";
 import { Shell } from "@/shell/Shell";
 import { useLocation, useNavigate } from "react-router";
 
@@ -21,6 +23,8 @@ const McpConsent = lazy(() => import("@/session/McpConsent").then(module => ({ d
 type Standing =
   | { at: "asking" }
   | { at: "unreachable" }
+  | { at: "signing-out" }
+  | { at: "sign-out-failed" }
   | { at: "stranger" }
   | { at: "known"; me: Me };
 
@@ -28,6 +32,10 @@ export function App() {
   const [standing, setStanding] = useState<Standing>({ at: "asking" });
   const location = useLocation();
   const navigate = useNavigate();
+  const signedIn = useCallback((me: Me) => {
+    forgetLabels();
+    setStanding({ at: "known", me });
+  }, []);
 
   useEffect(() => {
     if (standing.at !== "asking") {
@@ -45,7 +53,7 @@ export function App() {
         }
 
         if (data !== undefined) {
-          setStanding({ at: "known", me: data });
+          signedIn(data);
         } else if (response.status === 401) {
           setStanding({ at: "stranger" });
         } else {
@@ -61,7 +69,7 @@ export function App() {
     return () => {
       current = false;
     };
-  }, [standing.at]);
+  }, [signedIn, standing.at]);
 
   useEffect(
     () =>
@@ -71,7 +79,20 @@ export function App() {
     [],
   );
 
-  if (location.pathname === "/activate") return <Activate onActivated={(me) => { setStanding({ at: "known", me }); navigate("/"); }} />;
+  async function signOut() {
+    forgetDrafts();
+    setStanding({ at: "signing-out" });
+    try {
+      const { response } = await api.DELETE("/session");
+      if (response.status === 204 || response.status === 401) {
+        setStanding({ at: "stranger" });
+        return;
+      }
+    } catch { /* The browser may still hold a valid session. */ }
+    setStanding({ at: "sign-out-failed" });
+  }
+
+  if (location.pathname === "/activate") return <Activate onActivated={(me) => { signedIn(me); navigate("/"); }} />;
   if (location.pathname === "/recover") return <Recover />;
 
   // The confirmation page of ADR 0025 stands outside the shell, like the two
@@ -118,24 +139,21 @@ export function App() {
         </main>
       );
 
+    case "signing-out":
+      return <AuthFrame><p role="status">Signing out…</p></AuthFrame>;
+
+    case "sign-out-failed":
+      return <AuthFrame>
+        <p role="alert">Sign-out could not be confirmed. This browser may still be signed in.</p>
+        <Button onClick={() => void signOut()}>Retry sign-out</Button>
+      </AuthFrame>;
+
     case "stranger":
-      return <SignIn onSignedIn={(me) => { setStanding({ at: "known", me }); if (location.pathname !== "/device" && location.pathname !== "/oauth/approve") navigate("/"); }} />;
+      return <SignIn onSignedIn={(me) => { signedIn(me); if (location.pathname !== "/device" && location.pathname !== "/oauth/approve") navigate("/"); }} />;
 
     case "known":
       return (
-        <SessionProvider
-          value={{
-            me: standing.me,
-            signOut: () => {
-              // The drafts go with the session, whatever the instance answers:
-              // this browser is being left to whoever comes next. A network
-              // failure on the way out is no reason to stay signed in here,
-              // nor a rejection nobody handles.
-              forgetDrafts();
-              void api.DELETE("/session").catch(() => undefined).finally(() => setStanding({ at: "stranger" }));
-            },
-          }}
-        >
+        <SessionProvider value={{ me: standing.me, signOut }}>
           <Shell />
         </SessionProvider>
       );

@@ -285,6 +285,15 @@ describe("the shell (ADR 0006)", () => {
     );
   });
 
+  it("opens the project's default view when switching from account settings", async () => {
+    shell("/settings/agents");
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Switch project" }));
+    await user.click(await screen.findByRole("option", { name: /logaffe/ }));
+
+    expect(await screen.findByRole("heading", { name: "Ready for agents" })).toBeInTheDocument();
+  });
+
   // The frame used to flatten a failed list into an empty one, so the switcher
   // claimed there were no projects and the sidebar simply went dead.
   it("says the project list failed rather than that there are none", async () => {

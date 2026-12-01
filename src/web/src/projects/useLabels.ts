@@ -13,10 +13,10 @@ export type Label = Schemas["Label"];
  * A request that failed is not an answer worth keeping: it leaves the map, so
  * the next screen asks again rather than inheriting an empty set forever.
  */
-const asked = new Map<string, Promise<Label[]>>();
+let asked = new Map<string, Promise<Label[]>>();
 
-function labelsOf(project: string): Promise<Label[]> {
-  const pending = asked.get(project);
+function labelsOf(cache: typeof asked, project: string): Promise<Label[]> {
+  const pending = cache.get(project);
 
   if (pending !== undefined) {
     return pending;
@@ -34,24 +34,24 @@ function labelsOf(project: string): Promise<Label[]> {
 
       return data;
     } catch (problem) {
-      asked.delete(project);
+      cache.delete(project);
       throw problem;
     }
   })();
 
-  asked.set(project, fresh);
+  cache.set(project, fresh);
 
   return fresh;
 }
 
 /**
  * Ask again next time: the label set of this project was written to. Without a
- * project it forgets all of them, which is what a test that stood a new
- * instance in front of the client means.
+ * project it starts a fresh session cache. Outstanding reads and writes
+ * still belong to the previous session.
  */
 export function forgetLabels(project?: string): void {
   if (project === undefined) {
-    asked.clear();
+    asked = new Map();
   } else {
     asked.delete(project);
   }
@@ -71,6 +71,7 @@ export type Labels = {
 const none: Label[] = [];
 
 export function useLabels(project: string | undefined): Labels {
+  const cache = asked;
   // What is held belongs to the project it was asked for: a screen that stays
   // mounted while the address moves on offers none rather than the labels of
   // the project it came from.
@@ -85,7 +86,7 @@ export function useLabels(project: string | undefined): Labels {
 
     let current = true;
 
-    void labelsOf(project).then(
+    void labelsOf(cache, project).then(
       (known) => {
         if (current) setLabels(project, known);
       },
@@ -97,7 +98,7 @@ export function useLabels(project: string | undefined): Labels {
     return () => {
       current = false;
     };
-  }, [project, setLabels]);
+  }, [cache, project, setLabels]);
 
   const create = useCallback(
     async (name: string): Promise<Label> => {
@@ -113,13 +114,13 @@ export function useLabels(project: string | undefined): Labels {
 
       // The shared set grows with it, so the next screen sees the label
       // without a second round trip.
-      const known = [...(asked.has(key) ? await labelsOf(key) : []), data];
-      asked.set(key, Promise.resolve(known));
+      const known = [...(cache.has(key) ? await labelsOf(cache, key) : []), data];
+      cache.set(key, Promise.resolve(known));
       setLabels(key, known);
 
       return data;
     },
-    [project, setLabels],
+    [cache, project, setLabels],
   );
 
   return { labels, create };
