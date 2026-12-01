@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,12 @@ type dropping struct {
 	drop   int
 	keys   []string
 	bodies []string
+}
+
+func (d *dropping) requests() (keys, bodies []string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return slices.Clone(d.keys), slices.Clone(d.bodies)
 }
 
 func (d *dropping) handler(t *testing.T) http.Handler {
@@ -75,14 +82,15 @@ func TestAWriteWhoseConnectionFailsBeforeAnAnswerIsSentAgainWithTheSameKey(t *te
 		t.Fatalf("status %d", resp.StatusCode())
 	}
 
-	if len(instance.keys) != 2 {
-		t.Fatalf("expected two sendings, got %d", len(instance.keys))
+	keys, bodies := instance.requests()
+	if len(keys) != 2 {
+		t.Fatalf("expected two sendings, got %d", len(keys))
 	}
-	if instance.keys[0] == "" || instance.keys[0] != instance.keys[1] {
-		t.Fatalf("the repetition carried another key: %q", instance.keys)
+	if keys[0] == "" || keys[0] != keys[1] {
+		t.Fatalf("the repetition carried another key: %q", keys)
 	}
-	if instance.bodies[0] == "" || instance.bodies[0] != instance.bodies[1] {
-		t.Fatalf("the repetition carried another body: %q", instance.bodies)
+	if bodies[0] == "" || bodies[0] != bodies[1] {
+		t.Fatalf("the repetition carried another body: %q", bodies)
 	}
 }
 
@@ -100,8 +108,9 @@ func TestAWriteIsSentAtMostAttemptsTimes(t *testing.T) {
 	if _, err := c.CreateAgentWithResponse(context.Background(), agent("one")); err == nil {
 		t.Fatal("a write that never got an answer succeeded")
 	}
-	if len(instance.keys) != Attempts {
-		t.Fatalf("expected %d sendings, got %d", Attempts, len(instance.keys))
+	keys, _ := instance.requests()
+	if len(keys) != Attempts {
+		t.Fatalf("expected %d sendings, got %d", Attempts, len(keys))
 	}
 }
 
@@ -120,8 +129,9 @@ func TestAReadAndAnAnswerAreNeverSentAgain(t *testing.T) {
 	if _, err := c.ReadVersionWithResponse(context.Background()); err == nil {
 		t.Fatal("a dropped read succeeded")
 	}
-	if len(instance.keys) != 1 {
-		t.Fatalf("a read was sent %d times", len(instance.keys))
+	keys, _ := instance.requests()
+	if len(keys) != 1 {
+		t.Fatalf("a read was sent %d times", len(keys))
 	}
 
 	// An answer, whatever its status, is final.
@@ -142,8 +152,9 @@ func TestAReadAndAnAnswerAreNeverSentAgain(t *testing.T) {
 	if err != nil || resp.StatusCode() != http.StatusBadGateway {
 		t.Fatalf("unexpected %v, %v", resp, err)
 	}
-	if got := len(instance.keys); got != 2 || !strings.Contains(instance.keys[1], "-1") {
-		t.Fatalf("an answered write was sent again: %q", instance.keys)
+	keys, _ = instance.requests()
+	if got := len(keys); got != 2 || !strings.Contains(keys[1], "-1") {
+		t.Fatalf("an answered write was sent again: %q", keys)
 	}
 }
 
