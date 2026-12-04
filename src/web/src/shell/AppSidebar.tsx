@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
-import type { Project } from "@/api/client";
+import { api, type Project } from "@/api/client";
 import {
   Sidebar,
   SidebarContent,
@@ -40,6 +41,14 @@ export function AppSidebar({ area }: { area: Area }) {
   const { me } = useSession();
   const { setOpenMobile } = useSidebar();
   const { pathname } = useLocation();
+  const [version, setVersion] = useState<string>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void api.GET("/version", { signal: controller.signal })
+      .then(({ data }) => setVersion(data?.version))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
   const close = () => setOpenMobile(false);
 
   return (
@@ -49,6 +58,7 @@ export function AppSidebar({ area }: { area: Area }) {
           <span aria-hidden className="size-4.5 rounded-sm bg-brand" />
           planaffe
         </NavLink>
+        {version && <p className="px-1 text-xs text-muted-foreground">Version {version}</p>}
       </SidebarHeader>
 
       <SidebarContent>

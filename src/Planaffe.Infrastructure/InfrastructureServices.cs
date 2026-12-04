@@ -40,6 +40,7 @@ public static class InfrastructureServices
 
         services.AddScoped<SchemaMigrator>();
 
+        services.AddScoped<IInstanceTitle, InstanceTitle>();
         services.AddScoped<IIdentities, Identities>();
         services.AddScoped<ITokens, Tokens>();
         services.AddScoped<IMcpClients, McpClients>();

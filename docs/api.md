@@ -34,7 +34,7 @@ flags, output — is PLAN-0012's; what it can do is decided here.
 - **Authentication is either `Authorization: Bearer <token>` or the browser
   session cookie.** The server tells a user token from an agent token by the row
   it finds ([ADR 0015](./adr/0015-a-token-is-an-agent-or-a-users-key-and-an-agent-is-never-an-administrator.md));
-  a browser session resolves to the same user caller. `GET /version` and the
+  a browser session resolves to the same user caller. `GET /version`, `GET /instance/title` and the
   explicit sign-in, activation and recovery endpoints are public.
 - **Writes are `POST`, `PATCH` and `DELETE`.** `PATCH` takes a partial object
   and changes only the fields present; a field set to `null` clears it. Every
@@ -412,6 +412,8 @@ Where a rule differs between a user and an agent, the endpoint below says so.
 | method | path | who | does |
 |---|---|---|---|
 | `GET` | `/version` | anyone | `{ "version": "0.3.0" }`, no authentication |
+| `GET` | `/instance/title` | anyone | `{ title }` with the configured sign-in title, or `null` in the title field when unset |
+| `PUT` | `/instance/title` | administrator | `{ title }` → 204. The title is trimmed and limited to 200 characters. A blank or null title clears it. |
 | `GET` | `/me` | any | the caller: `IdentityRef` plus `administrator`, `email` (for a user), `owner` (for an agent) and the presented `token` reference for Bearer authentication; `token` is null for a browser session. Also `deletion_grace_days`, the instance's grace period, so that a client holding a `deleted_at` can say until when the thing comes back without knowing the configuration |
 
 ### Users, agents and tokens

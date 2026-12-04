@@ -16,6 +16,32 @@ namespace Planaffe.IntegrationTests;
 public sealed class InstanceEndpointTests(PostgresFixture postgres)
 {
     [Fact]
+    public async Task The_public_sign_in_title_can_be_set_and_cleared_by_an_administrator()
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var visitor = instance.ClientWith(null);
+        using var admin = instance.ClientWith(AnInstance.BootstrapToken);
+        var ct = TestContext.Current.CancellationToken;
+        const string path = "/instance/title";
+
+        async Task<string?> ReadTitle() =>
+            (await visitor.GetFromJsonAsync<JsonElement>(path, ct)).GetProperty("title").GetString();
+
+        Assert.Null(await ReadTitle());
+        using var refused = await visitor.PutAsJsonAsync(path, new { title = "Other" }, ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, refused.StatusCode);
+        using var user = instance.ClientWith(await instance.AddActiveUserAsync("reader"));
+        using var forbidden = await user.PutAsJsonAsync(path, new { title = "Other" }, ct);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var saved = await admin.PutAsJsonAsync(path, new { title = "  Workshop  " }, ct);
+        Assert.Equal(HttpStatusCode.NoContent, saved.StatusCode);
+        Assert.Equal("Workshop", await ReadTitle());
+        using var cleared = await admin.PutAsJsonAsync(path, new { title = "   " }, ct);
+        Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        Assert.Null(await ReadTitle());
+    }
+
+    [Fact]
     public async Task The_bootstrap_token_authenticates_the_first_administrator()
     {
         await using var instance = await AnInstance.BootstrappedAsync(postgres);

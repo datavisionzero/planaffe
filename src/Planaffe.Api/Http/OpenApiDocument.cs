@@ -119,7 +119,7 @@ public static class OpenApiDocument
                 document.Info.Version = InstanceVersion.Value;
                 document.Info.Description =
                     "The HTTP surface of one planaffe instance. Every instance is at its own address; "
-                    + "everything but GET /version takes `Authorization: Bearer <token>`.";
+                    + "authenticated requests use a browser session or `Authorization: Bearer <token>`.";
 
                 // Whoever captured it was at some address; nobody else is.
                 document.Servers?.Clear();

@@ -31,6 +31,7 @@ export function AdminView() {
         { to: "users", label: "Users", element: <Users /> },
         { to: "projects", path: "projects/*", label: "Projects", element: <Projects /> },
         { to: "spaces", label: "Spaces", element: <Spaces /> },
+        { to: "sign-in", label: "Sign-in page", element: <SignInSettings /> },
         { to: "email", label: "Transactional email", element: <Email /> },
       ]}
     />
@@ -562,6 +563,50 @@ function Spaces() {
       <Said notice={notice} />
     </Section>
   );
+}
+
+function SignInSettings() {
+  const [title, setTitle] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    void api.GET("/instance/title").then(({ data, error, response }) => {
+      if (data) setTitle(data.title ?? "");
+      else setNotice(describe(error, response.status));
+    }).catch(() => setNotice("The instance did not answer."));
+  }, []);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (title === undefined || saving) return;
+    setSaving(true);
+    setNotice("");
+    try {
+      const trimmed = title.trim();
+      const { error, response } = await api.PUT("/instance/title", { body: { title: trimmed || null } });
+      if (response.ok) {
+        setTitle(trimmed);
+        setNotice("Saved.");
+      } else {
+        setNotice(describe(error, response.status));
+      }
+    } catch {
+      setNotice("The instance did not answer.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return <Section title="Sign-in page">
+    <form className="max-w-lg space-y-2" onSubmit={save}>
+      <label htmlFor="instance-title" className="block text-sm font-medium">Instance title</label>
+      <Input id="instance-title" value={title ?? ""} placeholder="unnamed instance" maxLength={200}
+        disabled={title === undefined || saving} onChange={(event) => setTitle(event.target.value)} />
+      <Button type="submit" disabled={title === undefined || saving}>Save</Button>
+    </form>
+    <Said notice={notice} />
+  </Section>;
 }
 
 function Email() {

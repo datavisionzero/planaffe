@@ -42,3 +42,19 @@ describe("sign-out", () => {
     expect(attempts).toBe(2);
   });
 });
+
+it.each<[string | null, string]>([
+  ["Workshop", "Workshop"],
+  [null, "unnamed instance"],
+])("shows the public sign-in title for %s", async (title, expected) => {
+  const { calls } = installInstance({
+    "GET /me": { status: 401 },
+    "GET /instance/title": { title },
+  });
+  renderAt("/", <App />);
+
+  expect(await screen.findByText(expected)).toBeVisible();
+  expect(document.title).toBe(expected);
+  expect(screen.getByRole("main")).not.toHaveTextContent("planaffe");
+  expect(calls.some((request) => new URL(request.url).pathname === "/version")).toBe(false);
+});

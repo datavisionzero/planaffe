@@ -1150,6 +1150,11 @@ a generated secret at registration and the row holds its SHA-256 hash.
 A public client has a null secret hash. Registration grants no access to an
 agent or project.
 
+## Instance title
+
+The `instance_title` table holds one row (`id = 1`). Its nullable `title`
+column holds the administrator's sign-in title. The migration seeds it empty.
+
 ## Bootstrap
 
 On startup, after the migrations, the instance looks at `identity`. If the table

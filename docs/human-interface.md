@@ -32,11 +32,14 @@ stops there, because the form behind it answers Escape too. What is edited is
 Markdown and never a document model of its own
 ([ADR 0007](./adr/0007-markdown-is-rendered-in-the-browser-and-never-as-html.md)).
 
+The sign-in page shows the instance title or `unnamed instance` when the title
+is empty. After sign-in, the sidebar shows the running version.
+
 ## Screen matrix
 
 | route | screen | primary content | narrow-screen behaviour |
 |---|---|---|---|
-| `/login` | Sign in | email, password, recovery link | centred single column |
+| `/login` | Sign in | instance title, email, password, recovery link | centred single column |
 | `/activate` | Accept invitation or bootstrap | name/email context and password setup | centred single column |
 | `/recover` | Recover password | request form or new-password form | centred single column |
 | `/device` | Sign in a console | the code a terminal printed, what confirming grants, and the two decisions | centred single column |
@@ -67,6 +70,7 @@ Markdown and never a document model of its own
 | `/spaces/:name/pages/:path` | Page in a space | the rendered Markdown, the path from the root down above it, the download, and then the four acts on the tree; editing it is guarded and a conflict is shown, not lost | one column; the path wraps rather than scrolls |
 | `/spaces/:name/settings/general` | Space settings · General | the title, renaming, the switch that closes it to agents, and deleting it | area list folds above the area |
 | `/spaces/:name/settings/members` | Space settings · Members | who sees the space, and naming somebody on it or taking them off | area list folds above the area |
+| `/admin/sign-in` | Administration · Sign-in page | set or clear the instance title shown before sign-in | area list folds above the area |
 | `/admin/users` | Administration · Users | invite, role and lifecycle, searchable and filtered by state; each row's acts in its menu | area list folds above the area |
 | `/admin/projects` | Administration · Projects | the instance's live projects, searchable and sortable; deleted ones on request, restored or deleted from the row | area list folds above the area |
 | `/admin/projects/:key` | Administration · One project | who has access to it, and granting or removing it | area list folds above the area |

@@ -44,6 +44,7 @@ function counting(call: Request) {
 
 function shell(path: string) {
   const instance = installInstance({
+    "GET /version": { version: "1.2.3" },
     "GET /projects": [aProject, other],
     "GET /issues": (request) => {
       const url = new URL(request.url);
@@ -105,6 +106,11 @@ afterEach(() => {
 });
 
 describe("the shell (ADR 0006)", () => {
+  it("shows the running version after sign-in", async () => {
+    shell("/PLAN/ready");
+    expect(await screen.findByText("Version 1.2.3")).toBeVisible();
+  });
+
   it("shows the seven views of the project in the navigation", async () => {
     shell("/PLAN/ready");
 

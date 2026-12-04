@@ -21,6 +21,9 @@ One deployed planaffe: the application, its Postgres, and everything both of the
 hold. Deadlines and grace periods are set per instance, never per project.
 _Avoid_: installation, deployment, server, tenant, node
 
+**Instance title**:
+The optional public name an administrator sets for the instance's sign-in page.
+
 **Identity**:
 Whoever acts. Every record of who did something — the claim, the author of an
 issue or comment, every history entry — points at exactly one, and an identity is

@@ -57,6 +57,7 @@ builder.Services.AddSingleton(BrowserCookie.For(builder.Environment.IsDevelopmen
 builder.Services.AddScoped<AuthenticateToken>();
 builder.Services.AddScoped<BootstrapTheInstance>();
 builder.Services.AddScoped<ReadMe>();
+builder.Services.AddScoped<SetInstanceTitle>();
 builder.Services.AddScoped<ReportAgentMetadata>();
 
 // The human side of the permission line (docs/api.md, Who may do what): users,

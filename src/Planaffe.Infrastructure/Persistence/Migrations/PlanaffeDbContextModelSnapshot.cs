@@ -1273,6 +1273,31 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToTable("idempotency", (string)null);
                 });
 
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.InstanceTitleRow", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("instance_title", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_instance_title_singleton", "id = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1
+                        });
+                });
+
             modelBuilder.Entity("Planaffe.Infrastructure.Persistence.IssueRead", b =>
                 {
                     b.Property<Guid?>("AssigneeId")

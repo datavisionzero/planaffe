@@ -14,8 +14,9 @@ describe("password sign in", () => {
     await user.type(screen.getByLabelText("Password"), "a long password");
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await vi.waitFor(() => signedIn.mock.calls[0]?.[0])).toEqual(aUser);
-    expect(await calls[0].json()).toEqual({ email: "maintainer@example.test", password: "a long password" });
-    expect(calls[0].headers.get("X-Planaffe-CSRF")).toBe("1");
+    const submission = calls.find((call) => call.method === "POST")!;
+    expect(await submission.json()).toEqual({ email: "maintainer@example.test", password: "a long password" });
+    expect(submission.headers.get("X-Planaffe-CSRF")).toBe("1");
   });
 
   // Recover and Activate open with an `<h1>`; sign-in was the odd one out.

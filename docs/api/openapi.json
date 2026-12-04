@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "planaffe",
-    "description": "The HTTP surface of one planaffe instance. Every instance is at its own address; everything but GET /version takes `Authorization: Bearer <token>`.",
+    "description": "The HTTP surface of one planaffe instance. Every instance is at its own address; authenticated requests use a browser session or `Authorization: Bearer <token>`.",
     "version": "0.0.0-dev"
   },
   "paths": {
@@ -20,6 +20,79 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/instance/title": {
+      "get": {
+        "tags": [
+          "planaffe"
+        ],
+        "summary": "The title shown on the sign-in screen.",
+        "operationId": "ReadInstanceTitle",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceTitleDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "planaffe"
+        ],
+        "summary": "Set or clear the sign-in title. Administrators only.",
+        "operationId": "SetInstanceTitle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceTitleDetails"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -8944,6 +9017,20 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "InstanceTitleDetails": {
+        "required": [
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

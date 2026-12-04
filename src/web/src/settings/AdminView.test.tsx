@@ -419,3 +419,17 @@ it("offers the reader neither deactivation nor demotion on their own row", async
   expect(await screen.findByRole("menuitem", { name: "Deactivate" })).toBeInTheDocument();
   expect(screen.getByRole("menuitem", { name: "Demote" })).toBeInTheDocument();
 });
+
+it("lets an administrator clear the sign-in title", async () => {
+  const { calls } = admin({
+    "GET /instance/title": { title: "Workshop" },
+    "PUT /instance/title": { status: 204 },
+  }, "/admin/sign-in");
+  const user = userEvent.setup();
+
+  await user.clear(await screen.findByDisplayValue("Workshop"));
+  await user.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByText("Saved.")).toBeVisible();
+  expect(await calls.find((call) => call.method === "PUT")!.json()).toEqual({ title: null });
+});

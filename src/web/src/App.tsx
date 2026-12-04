@@ -111,14 +111,9 @@ export function App() {
 
   switch (standing.at) {
     case "asking":
-      // Not a blank page: the frame of the sign-in screen is already the
-      // truth, and only the sentence under it is waiting.
       return (
         <main aria-busy className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
-          <div className="flex items-center gap-2 text-base font-semibold">
-            <span aria-hidden className="size-4.5 animate-pulse rounded-sm bg-brand" />
-            planaffe
-          </div>
+          <title>Sign in</title>
           <p role="status" className="text-sm text-muted-foreground">
             Checking your session…
           </p>
@@ -128,6 +123,7 @@ export function App() {
     case "unreachable":
       return (
         <main className="flex min-h-svh flex-col items-center justify-center gap-3 p-6 text-center">
+          <title>Sign in</title>
           <p className="font-medium">The instance did not answer.</p>
           <button
             type="button"
@@ -154,6 +150,8 @@ export function App() {
     case "known":
       return (
         <SessionProvider value={{ me: standing.me, signOut }}>
+          <title>planaffe</title>
+          <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233f9b93'/%3E%3C/svg%3E" />
           <Shell />
         </SessionProvider>
       );

@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api, describe, type Me } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -32,9 +32,24 @@ export function SignIn({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
 }
 
 export function AuthFrame({ children }: { children: ReactNode }) {
-  return <main className="flex min-h-svh items-center justify-center p-6"><div className="w-full max-w-sm space-y-6">
-    <div className="flex items-center gap-2 text-base font-semibold"><span aria-hidden className="size-4.5 rounded-sm bg-brand" />planaffe</div>{children}
-  </div></main>;
+  const [title, setTitle] = useState<string>();
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadTitle() {
+      const result = await api.GET("/instance/title", { signal: controller.signal }).catch(() => undefined);
+      if (!controller.signal.aborted) setTitle(result?.data?.title ?? "unnamed instance");
+    }
+    void loadTitle();
+    return () => controller.abort();
+  }, []);
+
+  return <main className="flex min-h-svh items-center justify-center p-6">
+    <title>{title ?? "Sign in"}</title>
+    <div className="w-full max-w-sm space-y-6">
+      <div className="min-h-6 wrap-anywhere text-base font-semibold">{title}</div>
+      {children}
+    </div>
+  </main>;
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {

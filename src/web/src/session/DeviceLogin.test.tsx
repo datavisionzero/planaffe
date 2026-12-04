@@ -34,7 +34,7 @@ describe("the confirmation page a console is sent to", () => {
 
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sign in a console?" })).toBeInTheDocument();
-    expect(new URL(calls[0].url).pathname).toBe("/device-logins/BCDFGHJK");
+    expect(calls.some((call) => new URL(call.url).pathname === "/device-logins/BCDFGHJK")).toBe(true);
   });
 
   it("confirms, and then says the terminal is where it continues", async () => {
@@ -48,8 +48,9 @@ describe("the confirmation page a console is sent to", () => {
     await user.click(await screen.findByRole("button", { name: "Sign in this console" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "That console is signed in." })).toBeInTheDocument();
-    expect(await calls[1].json()).toEqual({ approve: true });
-    expect(calls[1].headers.get("X-Planaffe-CSRF")).toBe("1");
+    const decision = calls.find((call) => call.method === "POST")!;
+    expect(await decision.json()).toEqual({ approve: true });
+    expect(decision.headers.get("X-Planaffe-CSRF")).toBe("1");
   });
 
   it("refuses, and grants nothing", async () => {
@@ -63,7 +64,7 @@ describe("the confirmation page a console is sent to", () => {
     await user.click(await screen.findByRole("button", { name: "I did not start this" }));
 
     expect(await screen.findByRole("heading", { level: 1, name: "That login was refused." })).toBeInTheDocument();
-    expect(await calls[1].json()).toEqual({ approve: false });
+    expect(await calls.find((call) => call.method === "POST")!.json()).toEqual({ approve: false });
   });
 
   it("says so when nothing is waiting for that code", async () => {

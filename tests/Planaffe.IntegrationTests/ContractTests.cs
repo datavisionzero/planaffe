@@ -46,7 +46,7 @@ public sealed class ContractTests(PostgresFixture postgres)
                 "/device-logins", "/device-logins/redeem", "/device-logins/{code}", "/device-logins/{code}/decide",
                 "/email-changes/confirm",
                 "/epics", "/epics/{key}", "/epics/{key}/close", "/epics/{key}/reopen", "/epics/{key}/restore",
-                "/invitations/accept",
+                "/instance/title", "/invitations/accept",
                 "/issues", "/issues/{key}", "/issues/{key}/blocked-by/{blockerKey}", "/issues/{key}/claim", "/issues/{key}/close",
                 "/issues/{key}/comments", "/issues/{key}/history", "/issues/{key}/labels/{name}", "/issues/{key}/questions",
                 "/issues/{key}/release", "/issues/{key}/reopen", "/issues/{key}/restore", "/issues/{key}/review",
