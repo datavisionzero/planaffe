@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowRightIcon, ChevronRightIcon, LayersIcon } from "lucide-react";
 import { api, describe, type EpicSummary, type IssueSummary } from "@/api/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEpics } from "@/epics/useEpics";
 import { PageHeader } from "@/shared/PageHeader";
@@ -84,7 +84,7 @@ export default function ReadyView() {
 
   return <>
     <PageHeader title="Ready for agents" meta={queue && `${queue.length} ready`}>
-      <Button size="sm" nativeButton={false} render={<Link to={`/${project}/issues/new`} />}>New issue</Button>
+      <Link to={`/${project}/issues/new`} className={buttonVariants({ size: "sm" })}>New issue</Link>
     </PageHeader>
     <div ref={content} className="mx-auto w-full max-w-5xl space-y-5 p-4 sm:p-6">
       {error && <div role="alert" className="flex items-center gap-3 text-sm text-destructive">{error}
