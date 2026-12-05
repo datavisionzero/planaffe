@@ -338,6 +338,26 @@ describe("the shell (ADR 0006)", () => {
     expect(await screen.findByRole("heading", { name: "Create project" })).toBeInTheDocument();
   });
 
+  it("opens workspace creation from the picker and returns to the new workspace", async () => {
+    const workspace = { id: "0199a000-0000-7000-8000-000000000022", name: "Libraries", description: null };
+    let created = false;
+    installInstance({
+      "GET /projects": [aProject],
+      "GET /workspaces": () => created ? [workspace] : [],
+      "GET /standing": { agents: 1, projects: [] },
+      "POST /workspaces": () => { created = true; return workspace; },
+    });
+    renderAt("/projects", <SessionProvider value={{ me: aUser, signOut: vi.fn() }}><Shell /></SessionProvider>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Switch project" }));
+    await user.click(await screen.findByRole("button", { name: "New workspace" }));
+    const dialog = await screen.findByRole("dialog", { name: "New workspace" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Workspace name" }), workspace.name);
+    await user.click(within(dialog).getByRole("button", { name: "Create workspace" }));
+    await waitFor(() => expect(screen.getByLabelText("Show workspace")).toHaveValue(workspace.id));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   // `c` creates from a list, and nothing on the screen said so. The epic list
   // has had its button all along; the issue lists say it the same way now.
   it("offers issue creation from the header of every issue list", async () => {

@@ -264,9 +264,8 @@ the two good steps to where the project opens anyway.
 **`/` lands here, with one exception**: a reader with a single project is taken
 straight into it, because an overview of one tile is decoration. `/projects/new`
 keeps its own meaning and is not swallowed by the route above it. The way back
-is the planaffe brand link in the sidebar header, the project switcher as a row
-above the projects, and the command palette; the sidebar's menu belongs to one
-project and gets no entry that leads out of it. It is called Overview in the
+is the planaffe brand link in the sidebar footer, the overview action in the
+project switcher, and the command palette. It is called Overview in the
 switcher, palette and its own heading — the name this section carries — so that
 nothing has to be recognised twice.
 
@@ -628,14 +627,20 @@ on is worse than no number at all.
 
 ## Project selection and workspaces
 
-The header shows the workspace and project. Its button and `p` open the
-searchable switcher. Search matches project names, keys and workspace names.
-Choosing a workspace narrows the project list. Arrow keys and Enter open a
-project in the current view, including the board layout. Escape dismisses the
+The sidebar header shows the project name, key and workspace. Its button and
+`p` open a flyout to the right of the navigation. On a phone or with the
+sidebar folded, the same control opens below the top bar. **Recent** lists up
+to twelve projects visited by this account in this browser, most recent first.
+It resolves their keys against the current list of accessible projects.
+Other projects appear below and **All projects** offers an alphabetical list.
+Search matches project names, keys and workspace names and prioritizes exact
+names and keys. Choosing a workspace narrows the project list. Arrow keys and
+Enter open a project in the current view, including the board layout. Escape dismisses the
 switcher. A separate overview button opens the selected workspace's projects.
 Projects with no workspace are available from the same switcher.
 
 The overview has collapsible workspaces and a bookmarkable `workspace` filter.
 Old `group` links also work. Workspace headers indicate attention when collapsed.
-Administrators manage workspaces in the overview and assign them in project
+Administrators can create a workspace directly from the picker. They manage
+workspaces in the overview and assign them in project
 settings. Dissolving a workspace asks for confirmation and preserves its projects.

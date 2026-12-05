@@ -8,6 +8,10 @@ later. Concretely, and from the first commit that renders anything:
   agents, In progress, Needs you, All issues, Epics, Releases, Labels.
 - A **project switcher** in the header, because multiple projects are the normal
   case (VISION 6.2) and never a settings page.
+
+  The expanded desktop navigation carries this control in its sidebar header.
+  The picker opens beside it so the project and workspace remain in view. The
+  top bar carries the same control when the sidebar is folded or on a phone.
 - An **account menu at the top right** — the signed-in identity, settings, agent
   tokens, sign out — which is where every reader of a professional web
   application has looked for it for fifteen years.

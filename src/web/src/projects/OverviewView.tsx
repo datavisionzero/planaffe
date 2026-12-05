@@ -1,13 +1,14 @@
-import { useEffect, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useWorkspaces } from "./useWorkspaces";
-import { WorkspaceManager } from "./WorkspaceManager";
 import { useSession } from "@/session/useSession";
 import { PageHeader } from "@/shared/PageHeader";
 import { cn } from "@/lib/utils";
 import { celebrate } from "./celebrate";
 import { counts, look, reason, type ProjectStanding, type Standing } from "./standing";
 import { useOverview } from "./useOverview";
+
+const WorkspaceManager = lazy(() => import("./WorkspaceManager").then(module => ({ default: module.WorkspaceManager })));
 
 /**
  * The overview (`docs/human-interface.md`): one tile per project, saying how
@@ -25,6 +26,16 @@ export function OverviewView() {
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
   const filter = params.get("workspace") ?? params.get("group") ?? "all";
+  const creatingWorkspace = params.get("new-workspace") === "1";
+  function finishCreating(workspaceId?: string) {
+    const next = new URLSearchParams(params);
+    next.delete("new-workspace");
+    if (workspaceId) {
+      next.delete("group");
+      next.set("workspace", workspaceId);
+    }
+    setParams(next, { replace: true });
+  }
   const sections = overview.at === "known" ? [...new Set(overview.projects.map(p => p.workspace_id ?? "ungrouped"))].map(id => ({
     id, name: workspaces.find(g => g.id === id)?.name ?? (id === "ungrouped" ? "No workspace" : "Workspace"),
     projects: overview.projects.filter(p => (p.workspace_id ?? "ungrouped") === id),
@@ -82,7 +93,11 @@ export function OverviewView() {
             <option value="all">All projects</option>{workspaces.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="ungrouped">No workspace</option>
           </select>
         </label>
-        {me.administrator && <WorkspaceManager workspaces={workspaces} reload={async () => { await reloadWorkspaces(); reload(); }} />}
+        {me.administrator && <Suspense fallback={null}><WorkspaceManager
+          key={creatingWorkspace ? "create" : "manage"}
+          finishCreating={creatingWorkspace ? finishCreating : undefined}
+          workspaces={workspaces} reload={async () => { await reloadWorkspaces(); reload(); }}
+        /></Suspense>}
         {failed && <p role="alert" className="text-sm text-destructive">Workspaces could not be loaded. <button className="underline" onClick={() => void reloadWorkspaces()}>Retry workspaces</button></p>}
       </div>
       {overview.at === "asking" && (

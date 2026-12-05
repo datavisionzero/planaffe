@@ -3,14 +3,15 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { matchPath, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { EpicsView } from "@/epics/EpicsView";
 import { issueLayout, newBoardIssuePath } from "@/issues/issueLayout";
 import { useSession } from "@/session/useSession";
 import { IssueListView } from "@/issues/IssueListView";
 import { NeedsYouView } from "@/issues/NeedsYouView";
 import { LabelsView } from "@/projects/LabelsView";
-import { ProjectSwitcher } from "@/projects/ProjectSwitcher";
+import { ProjectFlyout } from "@/projects/ProjectFlyout";
+import { useRecentProjects } from "@/projects/useRecentProjects";
 import { OverviewView } from "@/projects/OverviewView";
 import { ProjectsContext } from "@/projects/context";
 import { useProjects, type Projects } from "@/projects/useProjects";
@@ -65,6 +66,12 @@ const AdminView = lazy(() => import("@/settings/AdminView").then((module) => ({ 
  * screen agree without either telling the other.
  */
 export function Shell() {
+  return <SidebarProvider><ShellFrame /></SidebarProvider>;
+}
+
+function ShellFrame() {
+  const { open: sidebarOpen, isMobile } = useSidebar();
+  const pickerInRail = sidebarOpen && !isMobile;
   const location = useLocation();
   const navigate = useNavigate();
   const list = useProjects();
@@ -86,6 +93,7 @@ export function Shell() {
     projects.at === "known" && projectKey !== undefined
       ? projects.projects.find((project) => project.key === projectKey)
       : undefined;
+  const recentKeys = useRecentProjects(me.id, current?.key);
 
   const createIssue = useCallback(() => {
     if (!current) return;
@@ -130,6 +138,7 @@ export function Shell() {
         // One dialog at a time: the palette arrives over whatever the overview
         // was explaining, not behind it.
         setShortcutsOpen(false);
+        setSwitcherOpen(false);
         setPaletteOpen((open) => !open);
         return;
       }
@@ -140,7 +149,7 @@ export function Shell() {
         return;
       }
 
-      if (is("global:projects", event)) {
+      if (is("global:projects", event) && !knowledge) {
         event.preventDefault();
         setSwitcherOpen(true);
       } else if (is("global:spaces", event) && knowledge) {
@@ -174,6 +183,11 @@ export function Shell() {
     ? `issues?layout=${issueLayout(me.id, current.key, new URLSearchParams(location.search))}`
     : currentView;
   const known = projects.at === "known" ? projects.projects : [];
+  const picker = !knowledge && <ProjectFlyout
+    projects={projects} current={current} viewPath={switchView}
+    open={switcherOpen} onOpenChange={setSwitcherOpen} reload={list.reload}
+    recentKeys={recentKeys} administrator={me.administrator} inRail={pickerInRail}
+  />;
 
   return (
     // The list and the way back to it (ADR 0006: the shell is not remounted by
@@ -183,12 +197,11 @@ export function Shell() {
     <SpacesContext.Provider value={spaceList}>
     <TreeContext.Provider value={pageTree}>
     <AttentionContext.Provider value={attention}>
-    <SidebarProvider>
-      <AppSidebar area={area} />
+      <AppSidebar area={area} picker={pickerInRail ? picker : null} />
       <SidebarInset className={viewPath === "issues" && switchView === "issues?layout=board" ? "h-dvh min-h-0 min-w-0" : "min-w-0"}>
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-          <SidebarTrigger className="md:hidden" />
-          <Separator orientation="vertical" className="mr-1 h-4! md:hidden" />
+        <header className={`flex h-12 shrink-0 items-center gap-2 border-b bg-background px-3 ${pickerInRail ? "" : "sticky top-0 z-20"}`}>
+          {(!sidebarOpen || isMobile) && <SidebarTrigger />}
+          {(!sidebarOpen || isMobile) && <Separator orientation="vertical" className="mr-1 h-4!" />}
           {/* The bracket of the area the reader is in, and only that one:
               there is no project in the knowledge base and no space in the
               tracker, so the header carries one switcher and never two. */}
@@ -200,16 +213,7 @@ export function Shell() {
               onOpenChange={setSpacesOpen}
               reload={spaceList.reload}
             />
-          ) : (
-            <ProjectSwitcher
-              projects={projects}
-              current={current}
-              viewPath={switchView}
-              open={switcherOpen}
-              onOpenChange={setSwitcherOpen}
-              reload={list.reload}
-            />
-          )}
+          ) : !pickerInRail && picker}
           <div className="flex-1" />
           <Button
             variant="outline"
@@ -285,7 +289,6 @@ export function Shell() {
         onShortcuts={() => setShortcutsOpen(true)}
       /></Suspense>}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-    </SidebarProvider>
     </AttentionContext.Provider>
     </TreeContext.Provider>
     </SpacesContext.Provider>

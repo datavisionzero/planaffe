@@ -17,6 +17,12 @@ The implementation uses native browser drag and drop on desktop and a card actio
 
 ## Monochrome shell and project selection
 
+The follow-up to the reference screenshot places the switcher in the desktop
+sidebar header. A two-column flyout opens to its right with workspaces on the
+left and a searchable project list on the right. **Recent** reflects visits by
+the signed-in account on this browser. The phone layout puts the same control
+in the top bar and uses a compact workspace selector.
+
 The public board screenshot shows a dark canvas, a slightly lighter sidebar and cards, and a narrow strip for the active view and filters. A column's title and count line up above the issue titles. The screen still uses colour for selected cards, labels and status. The reference design guide describes a corresponding light theme. This gives us a more precise target than simply turning down saturation. [Board screenshot][screen] · [Design guide][design]
 
 Use neutral greys for the page, sidebar, cards, buttons and selected navigation in both themes. Give the issue title the strongest weight on a card, its key a quieter monospace line, and the claim holder and priority a compact place below. Keep a visible focus ring and pair status and attention colours with a label or icon. Start with planaffe's existing IBM Plex, Tailwind tokens and Base UI components. Today the shared theme includes warm surfaces and a teal brand token used by links and navigation. Review the project overview, issue list, board and issue detail together at desktop and phone widths. A keyboard user should be able to identify the active view, focused card and available action in both themes. [Current tokens][tokens] · [ADR 0017][ui]

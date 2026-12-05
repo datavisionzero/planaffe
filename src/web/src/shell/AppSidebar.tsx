@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { InboxIcon, LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
 import { api, type Project } from "@/api/client";
@@ -37,7 +37,7 @@ export type Area =
  * The left navigation of ADR 0006. On a phone the same component is the drawer
  * the header button opens — one application, not a reduced one.
  */
-export function AppSidebar({ area }: { area: Area }) {
+export function AppSidebar({ area, picker }: { area: Area; picker?: ReactNode }) {
   const { me } = useSession();
   const { setOpenMobile } = useSidebar();
   const { pathname } = useLocation();
@@ -53,15 +53,16 @@ export function AppSidebar({ area }: { area: Area }) {
 
   return (
     <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="px-3 pt-3">
-        <NavLink to="/projects" onClick={close} className="flex w-fit items-center gap-2 rounded-sm px-1 text-sm font-semibold hover:text-brand focus-visible:underline focus-visible:underline-offset-4">
-          <span aria-hidden className="size-4.5 rounded-sm bg-brand" />
-          planaffe
-        </NavLink>
-        {version && <p className="px-1 text-xs text-muted-foreground">Version {version}</p>}
-      </SidebarHeader>
+      {picker && <SidebarHeader className="p-2">{picker}</SidebarHeader>}
 
       <SidebarContent>
+        <SidebarGroup className={picker ? "pb-0" : "pt-3 pb-0"}>
+          <SidebarMenu><SidebarMenuItem>
+            <SidebarMenuButton isActive={pathname === "/inbox"} render={<NavLink to="/inbox" onClick={close} />}>
+              <InboxIcon /><span>Inbox</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem></SidebarMenu>
+        </SidebarGroup>
         {area.at === "tracker" ? (
           <ProjectNav project={area.project} pathname={pathname} onWalk={close} />
         ) : (
@@ -75,11 +76,6 @@ export function AppSidebar({ area }: { area: Area }) {
             and the knowledge base no project, so this is a door and never a
             view of the other side. */}
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton isActive={pathname === "/inbox"} render={<NavLink to="/inbox" onClick={close} />}>
-              <InboxIcon /><span>Inbox</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
           <SidebarMenuItem>
             {area.at === "tracker" ? (
               <SidebarMenuButton render={<NavLink to="/spaces" onClick={close} />}>
@@ -99,6 +95,13 @@ export function AppSidebar({ area }: { area: Area }) {
         </SidebarMenu>
         <div className="truncate px-1 text-xs text-muted-foreground">
           {me.name} · {me.kind}
+        </div>
+        <div className="mt-1 border-t pt-3">
+          <NavLink to="/projects" onClick={close} className="flex w-fit items-center gap-2 rounded-sm px-1 text-sm font-semibold hover:text-brand focus-visible:underline focus-visible:underline-offset-4">
+            <span aria-hidden className="size-4.5 rounded-sm bg-brand" />
+            planaffe
+          </NavLink>
+          {version && <p className="mt-1 px-1 text-xs text-muted-foreground">Version {version}</p>}
         </div>
       </SidebarFooter>
     </Sidebar>
