@@ -348,6 +348,13 @@ public sealed class NextEndpointTests(PostgresFixture postgres)
         Assert.Equal(1, all.GetProperty("reasons").GetProperty("assigned_elsewhere").GetInt32());
         Assert.Equal(1, all.GetProperty("reasons").GetProperty("in_review").GetInt32());
 
+        var firstPage = await agent.GetFromJsonAsync<JsonElement>("/projects/PLAN/next?limit=1", Ct);
+        var cursor = firstPage.GetProperty("next_cursor").GetString();
+        var rest = await agent.GetFromJsonAsync<JsonElement>($"/projects/PLAN/next?limit=1&cursor={cursor}", Ct);
+        Assert.Equal("PLAN-2", rest.GetProperty("items")[0].GetProperty("key").GetString());
+        Assert.Equal(JsonValueKind.Null, rest.GetProperty("next_cursor").ValueKind);
+        await ProjectEndpointTests.Problem(await agent.GetAsync($"/projects/PLAN/next?ready=true&cursor={cursor}", Ct), HttpStatusCode.BadRequest, "cursor-invalid");
+
         var flagged = await agent.GetFromJsonAsync<JsonElement>("/projects/PLAN/next?ready=true", Ct);
         Assert.Equal(["PLAN-1"], flagged.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("key").GetString()));
         Assert.Equal(1, flagged.GetProperty("reasons").GetProperty("not_ready").GetInt32());

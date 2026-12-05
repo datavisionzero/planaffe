@@ -14,7 +14,7 @@ const pageSize = 100;
  * mounted while the address moves to another project offers none rather than
  * the last project's epics while the new ones are on their way.
  */
-export function useEpics(project: string | undefined): EpicSummary[] {
+export function useEpics(project: string | undefined, status?: "all", revision = 0): EpicSummary[] {
   const [held, setHeld] = useState<{ of: string; epics: EpicSummary[] }>();
 
   useEffect(() => {
@@ -28,7 +28,7 @@ export function useEpics(project: string | undefined): EpicSummary[] {
       try {
         let cursor: string | undefined;
         do {
-          const { data } = await api.GET("/epics", { params: { query: { project, cursor, limit: pageSize } } });
+          const { data } = await api.GET("/epics", { params: { query: { project, status, cursor, limit: pageSize } } });
           if (data === undefined) break;
           epics.push(...data.items);
           cursor = data.next_cursor ?? undefined;
@@ -43,7 +43,7 @@ export function useEpics(project: string | undefined): EpicSummary[] {
     return () => {
       current = false;
     };
-  }, [project]);
+  }, [project, status, revision]);
 
   return held !== undefined && held.of === project ? held.epics : none;
 }

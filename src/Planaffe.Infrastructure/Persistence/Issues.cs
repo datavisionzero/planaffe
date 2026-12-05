@@ -153,26 +153,28 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
     // Priority first; then an epic nobody else is working in before one
     // somebody is — an issue without an epic counts as nobody; then the older
     // issue, then the number (VISION 10).
-    private const string InNextOrder = """
-         order by d.priority desc,
-                  (d.epic_id is not null and exists (select 1 from derived o
-                                                      where o.epic_id = d.epic_id and o.claimed_by is not null and o.claimed_by <> {1})) asc,
-                  d.created_at asc,
-                  d.number asc
-         limit {7}
-        """;
+    private const string BusyEpic = "(d.epic_id is not null and exists (select 1 from derived o where o.epic_id = d.epic_id and o.claimed_by is not null and o.claimed_by <> {1}))";
 
-    public async Task<IReadOnlyList<Guid>> NextWorkableAsync(NextQuery query, int limit, bool lockOne, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<NextCandidate>> NextWorkableAsync(NextQuery query, int limit, bool lockOne, NextCandidate? after, CancellationToken cancellationToken)
     {
         if (lockOne && context.Database.CurrentTransaction is null)
         {
             throw new InvalidOperationException("next locks its issue inside a transaction, or the lock is worth nothing.");
         }
 
-        var sql = Workable + InNextOrder + (lockOne ? " for update of i skip locked" : string.Empty);
+        const string columns = $"""select d.id as "Id", d.priority as "Priority", {BusyEpic} as "BusyEpic", d.created_at as "CreatedAt", d.number as "Number" """;
+        var sql = Workable.Replace("select d.id", columns, StringComparison.Ordinal);
+        var parameters = Parameters(query, limit);
+        if (after is not null)
+        {
+            sql += " and (-d.priority, " + BusyEpic + ", d.created_at, d.number) > ({11}, {12}, {13}, {14})";
+            parameters = [.. parameters, -after.Priority, after.BusyEpic, after.CreatedAt, after.Number];
+        }
+        sql += """ order by "Priority" desc, "BusyEpic", "CreatedAt", "Number" limit {7}""";
+        if (lockOne) sql += " for update of i skip locked";
 
         return await context.Database
-            .SqlQueryRaw<Guid>(sql.Replace("select d.id", "select d.id as \"Value\"", StringComparison.Ordinal), Parameters(query, limit))
+            .SqlQueryRaw<NextCandidate>(sql, parameters)
             .ToListAsync(cancellationToken);
     }
 

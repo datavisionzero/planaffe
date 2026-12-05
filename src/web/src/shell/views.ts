@@ -5,6 +5,7 @@ import {
   HandIcon,
   LayersIcon,
   ListIcon,
+  SquareKanbanIcon,
   PackageIcon,
   TagIcon,
   type LucideIcon,
@@ -36,6 +37,14 @@ export type View = {
 };
 
 export const views: View[] = [
+  {
+    id: "board",
+    label: "Board",
+    path: "issues",
+    icon: SquareKanbanIcon,
+    group: "views",
+    hint: "Issues across the six workflow statuses.",
+  },
   {
     id: "ready",
     label: "Ready for agents",
@@ -103,8 +112,20 @@ export const views: View[] = [
   },
 ];
 
-export function viewPath(project: string, view: View): string {
-  return `/${project}/${view.path}`;
+export function viewPath(project: string, view: View, currentSearch?: string): string {
+  const path = `/${project}/${view.path}`;
+  if (view.id !== "board" && view.id !== "all") return path;
+  const search = new URLSearchParams(currentSearch);
+  search.set("layout", view.id === "board" ? "board" : "list");
+  return `${path}?${search}`;
+}
+
+/** Saved ready-list links may still specify the full set of issue filters. */
+export function usesReadyQueue(search: string): boolean {
+  const filters = new URLSearchParams(search);
+  filters.delete("group");
+  filters.delete("find");
+  return filters.size === 0;
 }
 
 /** `PLAN-42` and `PLAN-E4` — what a pasted key looks like, case aside. */

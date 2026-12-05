@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
+import { issueLayout } from "@/issues/issueLayout";
 import { InboxIcon, LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
 import { api, type Project } from "@/api/client";
 import {
@@ -111,6 +112,10 @@ export function AppSidebar({ area, picker }: { area: Area; picker?: ReactNode })
 /** The views of the current project, in two groups. */
 function ProjectNav({ project, pathname, onWalk }: { project: Project | undefined; pathname: string; onWalk: () => void }) {
   const attention = useAttention();
+  const { search } = useLocation();
+  const { me } = useSession();
+  const onIssues = pathname === `/${project?.key}/issues`;
+  const board = onIssues && issueLayout(me.id, project?.key, new URLSearchParams(search)) === "board";
 
   const groups = [
     { id: "views", label: "Views" },
@@ -127,7 +132,9 @@ function ProjectNav({ project, pathname, onWalk }: { project: Project | undefine
               {views
                 .filter((view) => view.group === group.id)
                 .map((view) => {
-                  const path = project === undefined ? "" : viewPath(project.key, view);
+                  const path = project === undefined ? "" : viewPath(project.key, view, onIssues ? search : undefined);
+                  const base = `/${project?.key}/${view.path}`;
+                  const active = view.id === "board" ? board : !board && (pathname === base || pathname.startsWith(`${base}/`));
                   const count = drawn(counted(view.id, attention));
                   return <SidebarMenuItem key={view.id}>
                     {project === undefined ? (
@@ -137,12 +144,12 @@ function ProjectNav({ project, pathname, onWalk }: { project: Project | undefine
                       </SidebarMenuButton>
                     ) : (
                       <SidebarMenuButton
-                        isActive={pathname === path || pathname.startsWith(`${path}/`)}
+                        isActive={active}
                         // The count belongs to the name of the link, not
                         // beside it: a screen reader says "Needs you, 3"
                         // rather than reading two fragments in a row.
                         aria-label={count === null ? undefined : `${view.label}, ${count}`}
-                        render={<NavLink to={path} onClick={onWalk} />}
+                        render={<Link to={path} aria-current={active ? "page" : undefined} onClick={onWalk} />}
                       >
                         <view.icon />
                         <span>{view.label}</span>

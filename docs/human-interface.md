@@ -42,7 +42,7 @@ is empty. After sign-in, the sidebar shows the running version.
 | `/device` | Sign in a console | the code a terminal printed, what confirming grants, and the two decisions | centred single column |
 | `/projects` | Overview | one tile per project: its standing, the reason for it and its three counts, worst first | one column of tiles |
 | `/projects/new` | Create project | immutable key, name and two project switches | centred single column |
-| `/:project/ready` | Ready | shared issue list with workable defaults | two-line rows, no horizontal scroll |
+| `/:project/ready` | Ready for agents | next issue, ready issues grouped by epic or shown in queue order | stacked cards with global ranks |
 | `/:project/in-progress` | In progress | shared issue list filtered to active claims | two-line rows, no horizontal scroll |
 | `/:project/needs-you` | Needs you | question, review, unready and stuck reasons, and a line where no agent could pick work up | reason and next action stay visible |
 | `/:project/issues` | All issues | list or six-column board with shared filters and sort order | filters in a sheet, board with a full-width status selector |
@@ -287,7 +287,9 @@ no motion. The celebration carries nothing that has to be read, so it is
 
 ## Issue list and detail
 
-**All issues** opens as a list on the first visit. The List and Board buttons
+**Board** is the first project view in the navigation. It opens the board directly.
+**All issues** opens the list. Switching between them keeps the issue filters.
+For links without an explicit layout, the List and Board buttons
 remember a person's choice for each project in the browser. Shared links can
 specify `layout=list` or `layout=board`. An epic links directly to both layouts
 with its issue filter applied.
@@ -302,7 +304,13 @@ from review offers a comment. A card's position follows the selected sort.
 Creating in Backlog or Todo prefills that status, and creating from a filtered
 board carries its selected epic and cycle into the form.
 
-Ready, In progress and All issues are presets over one cursor-paginated,
+**Ready for agents** previews the signed-in caller's `pa next` order.
+The first issue appears above collapsible epic cards with ready counts, overall
+epic progress and a link to the filtered board. The first issue's group opens
+by default. Issues without an epic appear together. **Queue order** shows every
+issue in rank order. Searching the queue preserves the original ranks.
+
+In progress and All issues are presets over one cursor-paginated,
 virtualized component. Search, status, priority, label, epic, assignee, claim,
 author, blocked, `ready`, sort and order live in the URL. The server supplies
 filter choices. An empty project and an empty filtered result are distinct

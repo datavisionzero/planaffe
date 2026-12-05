@@ -198,6 +198,8 @@ public sealed record NextQuery(
     string? RepoLabel,
     bool CurrentCycle = false);
 
+public sealed record NextCandidate(Guid Id, short Priority, bool BusyEpic, DateTimeOffset CreatedAt, int Number);
+
 /// <summary>
 /// Why the rest was not handed out (VISION 10): seven independent counts over
 /// the open issues the filters match — an issue can count under several.
@@ -235,7 +237,7 @@ public interface IIssues
     /// locked <c>for update skip locked</c> — so that two callers at once get
     /// two different issues and neither waits.
     /// </summary>
-    Task<IReadOnlyList<Guid>> NextWorkableAsync(NextQuery query, int limit, bool lockOne, CancellationToken cancellationToken);
+    Task<IReadOnlyList<NextCandidate>> NextWorkableAsync(NextQuery query, int limit, bool lockOne, NextCandidate? after, CancellationToken cancellationToken);
 
     Task<int> CountWorkableAsync(NextQuery query, CancellationToken cancellationToken);
 

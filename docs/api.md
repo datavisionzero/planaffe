@@ -505,7 +505,7 @@ Both the preview and claim forms of `/projects/{key}/next` accept `cycle=current
 
 | method | path | who | does |
 |---|---|---|---|
-| `GET` | `/projects/{key}/next` | any | what the caller would be handed, in that order, as a page of `IssueSummary` — the "ready for agents" list — plus `reasons` |
+| `GET` | `/projects/{key}/next` | any | what the caller would be handed, in that order, as a page of `IssueSummary` plus `reasons`. Pass `next_cursor` as `cursor` for the next page with the same caller and filters. |
 | `POST` | `/projects/{key}/next` | any | the act: take the highest-ranked workable issue and claim it for the caller, in one transaction. 200 with `{ issue: Issue | null, reasons }` |
 
 Both take the same filters, as query parameters on `GET` and as a JSON body on

@@ -7,7 +7,6 @@ import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from "@/com
 import { EpicsView } from "@/epics/EpicsView";
 import { issueLayout, newBoardIssuePath } from "@/issues/issueLayout";
 import { useSession } from "@/session/useSession";
-import { IssueListView } from "@/issues/IssueListView";
 import { NeedsYouView } from "@/issues/NeedsYouView";
 import { LabelsView } from "@/projects/LabelsView";
 import { ProjectFlyout } from "@/projects/ProjectFlyout";
@@ -30,7 +29,7 @@ import { useAttentionState } from "./useAttention";
 import { ScreenErrorBoundary } from "./ScreenErrorBoundary";
 import { Keys, ShortcutsDialog } from "./ShortcutsDialog";
 import { is, overlaid, typing } from "./shortcuts";
-import { views } from "./views";
+import { usesReadyQueue, views } from "./views";
 
 // The Markdown pipeline of ADR 0007 weighs more than the shell; it arrives
 // with the first issue, epic or release opened, not with the frame.
@@ -43,6 +42,8 @@ import { views } from "./views";
 // show Markdown. The paragraph above said otherwise, and so did
 // `docs/human-interface.md`.
 const IssueView = lazy(() => import("@/issues/IssueView").then((module) => ({ default: module.IssueView })));
+const ReadyView = lazy(() => import("@/issues/ReadyView"));
+const IssueListView = lazy(() => import("@/issues/IssueListView").then(module => ({ default: module.IssueListView })));
 const InboxView = lazy(() => import("@/issues/InboxView").then((module) => ({ default: module.InboxView })));
 const NewIssueView = lazy(() => import("@/issues/IssueEditor").then((module) => ({ default: module.NewIssueView })));
 const CyclesView = lazy(() => import("@/cycles/CyclesView").then(module => ({ default: module.CyclesView })));
@@ -257,7 +258,11 @@ function ShellFrame() {
             {views
               .filter((view) => view.filter !== undefined)
               .map((view) => (
-                <Route key={view.id} path={view.path} element={<IssueListView view={view} />} />
+                <Route key={view.id} path={view.path} element={
+                  <Suspense fallback={<Busy title="Loading issues…" />}>
+                    {view.id === "ready" && usesReadyQueue(location.search) ? <ReadyView key={projectKey} /> : <IssueListView view={view} />}
+                  </Suspense>
+                } />
               ))}
             <Route path="needs-you" element={<NeedsYouView />} />
             <Route path="issues/new" element={<Suspense fallback={<Busy title="Loading the screen…" />}><NewIssueView /></Suspense>} />

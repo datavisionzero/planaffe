@@ -4,7 +4,7 @@ The first thing built in `src/web` is the application shell — a persistent
 navigation frame with routes behind it — not the issue list with navigation added
 later. Concretely, and from the first commit that renders anything:
 
-- A **left navigation** listing the views of the current project: Ready for
+- A **left navigation** listing the views of the current project: Board, Ready for
   agents, In progress, Needs you, All issues, Epics, Releases, Labels.
 - A **project switcher** in the header, because multiple projects are the normal
   case (VISION 6.2) and never a settings page.

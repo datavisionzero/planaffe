@@ -5,7 +5,7 @@ import { SessionProvider } from "@/session/Session";
 import { aProject, aUser, installInstance, renderAt } from "@/shared/testing";
 import { Shell } from "./Shell";
 import { drawn, shortcuts } from "./shortcuts";
-import { views } from "./views";
+import { viewPath, views } from "./views";
 
 const other = { ...aProject, key: "LOG", name: "logaffe" };
 
@@ -46,6 +46,9 @@ function shell(path: string) {
   const instance = installInstance({
     "GET /version": { version: "1.2.3" },
     "GET /projects": [aProject, other],
+    "GET /projects/PLAN/next": (request) => new URL(request.url).searchParams.has("cursor")
+      ? { items: [{ ...anIssue("PLAN-15", "Another board change"), epic: "PLAN-E1" }], next_cursor: null }
+      : { items: [{ ...anIssue("PLAN-13", "A board change"), epic: "PLAN-E1" }, anIssue("PLAN-14", "Independent work")], next_cursor: "more" },
     "GET /issues": (request) => {
       const url = new URL(request.url);
 
@@ -59,7 +62,7 @@ function shell(path: string) {
       const items = url.searchParams.get("project") === "PLAN" ? [anIssue("PLAN-13", "The web shell")] : [];
       return { items, total: items.length, has_more: false, next_cursor: null };
     },
-    "GET /epics": { items: [], total: 0, has_more: false, next_cursor: null },
+    "GET /epics": { items: [{ key: "PLAN-E1", title: "Navigation", progress: { closed: 3, total: 7 } }], next_cursor: null },
     "GET /standing": {
       agents: 1,
       projects: [
@@ -111,7 +114,7 @@ describe("the shell (ADR 0006)", () => {
     expect(await screen.findByText("Version 1.2.3")).toBeVisible();
   });
 
-  it("shows the seven views of the project in the navigation", async () => {
+  it("shows the views of the project in the navigation", async () => {
     shell("/PLAN/ready");
 
     const navigation = await screen.findByRole("navigation");
@@ -121,7 +124,7 @@ describe("the shell (ADR 0006)", () => {
       // the beginning of the name rather than the whole of it.
       expect(within(navigation).getByRole("link", { name: new RegExp(`^${view.label}`) })).toHaveAttribute(
         "href",
-        `/PLAN/${view.path}`,
+        viewPath("PLAN", view),
       );
     }
   });
@@ -196,17 +199,21 @@ describe("the shell (ADR 0006)", () => {
     expect(calls.filter((call) => new URL(call.url).pathname === "/issues").every(counting)).toBe(true);
   });
 
-  it("frames the list of the view it was opened on, filtered by the view", async () => {
+  it("groups every queue page by epic and preserves the global dispatch ranks", async () => {
     const { calls } = shell("/PLAN/ready");
-
-    expect(await screen.findByText("The web shell")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ready for agents" })).toBeInTheDocument();
-
-    const list = calls.find((call) => new URL(call.url).pathname === "/issues")!;
-    const query = new URL(list.url).searchParams;
-    expect(query.get("project")).toBe("PLAN");
-    expect(query.getAll("status")).toEqual(["todo"]);
-    expect(query.get("ready")).toBe("true");
+    const user = userEvent.setup();
+    const epic = await screen.findByRole("region", { name: "Navigation" });
+    expect(within(epic).getByRole("button")).toHaveAttribute("aria-expanded", "true");
+    expect(within(epic).getByText("#3")).toBeVisible();
+    expect(within(epic).getByText("2 ready")).toBeVisible();
+    expect(within(epic).getByRole("link", { name: "Open board for Navigation" })).toHaveAttribute("href", "/PLAN/issues?epic=PLAN-E1&layout=board");
+    await user.click(screen.getByRole("button", { name: /No epic/ }));
+    expect(screen.getByText("#2")).toBeVisible();
+    await user.selectOptions(screen.getByLabelText("Group ready issues"), "queue");
+    const queue = within(screen.getByRole("main")).getByRole("list");
+    expect(within(queue).getAllByRole("link").map(link => link.getAttribute("href")))
+      .toEqual(["/PLAN/issues/13", "/PLAN/issues/14", "/PLAN/issues/15"]);
+    expect(calls.filter(call => new URL(call.url).pathname === "/issues").every(counting)).toBe(true);
   });
 
   it("lets the URL carry the filter", async () => {
@@ -214,7 +221,7 @@ describe("the shell (ADR 0006)", () => {
 
     await screen.findByText("The web shell");
 
-    const list = calls.find((call) => new URL(call.url).pathname === "/issues")!;
+    const list = calls.find((call) => new URL(call.url).pathname === "/issues" && !counting(call))!;
     const query = new URL(list.url).searchParams;
     expect(query.getAll("label")).toEqual(["cut-3"]);
     expect(query.getAll("status")).toEqual(["backlog", "todo"]);
@@ -331,7 +338,7 @@ describe("the shell (ADR 0006)", () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
 
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
     await user.click(screen.getByRole("button", { name: "Switch project" }));
     await user.click(await screen.findByRole("button", { name: "Create project" }));
 
@@ -363,7 +370,7 @@ describe("the shell (ADR 0006)", () => {
   it("offers issue creation from the header of every issue list", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.click(screen.getByRole("link", { name: "New issue" }));
 
@@ -383,7 +390,7 @@ describe("the shell (ADR 0006)", () => {
   it("offers the three things that can be created from the palette", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("{Meta>}k{/Meta}");
     await user.type(await screen.findByRole("combobox", { name: /command/i }), "create");
@@ -474,7 +481,7 @@ describe("the shell (ADR 0006)", () => {
   it("opens the palette on ⌘K and jumps to a key typed into it", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("{Meta>}k{/Meta}");
     const box = await screen.findByRole("combobox", { name: /command/i });
@@ -486,7 +493,7 @@ describe("the shell (ADR 0006)", () => {
   it("offers what the instance finds for words, and the way to all of them", async () => {
     const { calls } = shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("{Meta>}k{/Meta}");
     await user.type(await screen.findByRole("combobox", { name: /command/i }), "shell");
@@ -508,7 +515,7 @@ describe("the shell (ADR 0006)", () => {
   it("lands on the filtered list from the last row of the matches", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("{Meta>}k{/Meta}");
     await user.type(await screen.findByRole("combobox", { name: /command/i }), "shell");
@@ -524,7 +531,7 @@ describe("the shell (ADR 0006)", () => {
   it("opens the project switcher on the key it advertises", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("p");
 
@@ -536,7 +543,7 @@ describe("the shell (ADR 0006)", () => {
   it("leaves the key alone while something is being typed", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.type(screen.getByRole("textbox", { name: "Search issues" }), "print");
 
@@ -571,7 +578,7 @@ describe("the shell (ADR 0006)", () => {
     await waitFor(() =>
       expect(within(navigation).getByRole("link", { name: views[0].label })).toHaveAttribute(
         "href",
-        `/NEW/${views[0].path}`,
+        viewPath("NEW", views[0]),
       ),
     );
     expect(screen.getByRole("button", { name: "Switch project" })).toHaveTextContent("the new one");
@@ -621,7 +628,7 @@ describe("the shell (ADR 0006)", () => {
   it("opens the overview of the keys on ?, and draws every key it binds", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("?");
 
@@ -637,7 +644,7 @@ describe("the shell (ADR 0006)", () => {
   it("leaves ? alone while something is being typed", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.type(screen.getByRole("textbox", { name: "Search issues" }), "why?");
 
@@ -659,7 +666,7 @@ describe("the shell (ADR 0006)", () => {
   it("offers the overview from the palette, and steps aside for it", async () => {
     shell("/PLAN/ready");
     const user = userEvent.setup();
-    await screen.findByText("The web shell");
+    await screen.findByRole("heading", { name: "Next for agents" });
 
     await user.keyboard("{Meta>}k{/Meta}");
     await user.type(await screen.findByRole("combobox", { name: /command/i }), "keyboard");

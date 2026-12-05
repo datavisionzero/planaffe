@@ -134,7 +134,9 @@ Commitments that matter to agents:
 - Works well on a phone (read, triage, change status, comment).
 - Inspiration for the interaction model: Linear (speed, keyboard-first, density) — without copying its feature surface.
 
-Ready, In progress and All issues are presets over one virtualized,
+Ready for agents opens on the next issue, with ready work grouped by epic or
+in dispatch order. Board opens directly from the project navigation.
+In progress and All issues are presets over one virtualized,
 cursor-paginated list. Its search, status, priority, label, epic, assignee,
 claim, author, blocker, `ready`, sort and order filters live in the URL. Needs
 you uses the same row through its own endpoint and names the reason. `j`/`k`,

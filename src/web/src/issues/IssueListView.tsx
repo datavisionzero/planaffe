@@ -315,7 +315,7 @@ export function IssueListView({ view }: { view: View }) {
   }
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <PageHeader title={view.label} meta={board ? undefined : page.total === undefined ? "…" : `${page.total} ${page.total === 1 ? "issue" : "issues"}`}>
+    <PageHeader title={board ? "Board" : view.label} meta={board ? undefined : page.total === undefined ? "…" : `${page.total} ${page.total === 1 ? "issue" : "issues"}`}>
       <Button ref={filtersButton} variant={filtersOpen || explicit ? "secondary" : "outline"} size="sm" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen}><SlidersHorizontalIcon /> Filters</Button>
       {/* The `c` of the frame, as a control: a key nobody has met yet is not
           an entry point, and the epic list has said it with a button all

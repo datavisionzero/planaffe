@@ -2832,6 +2832,13 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -10629,6 +10636,12 @@
             "$ref": "#/components/schemas/Reasons"
           },
           "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "next_cursor": {
             "type": [
               "null",
               "string"

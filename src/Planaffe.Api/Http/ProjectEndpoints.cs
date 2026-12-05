@@ -125,8 +125,8 @@ public static class ProjectEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // The question at the centre of the product (VISION 10): the list, and the act.
-        door.MapGet("/{key}/next", (string key, HttpRequest http, bool? ready, string? epic, string? repo, string? cycle, int? limit, Next next, CancellationToken cancellationToken) =>
-                next.PreviewAsync(key, new NextRequest(ready, epic, [.. http.Query["label"].OfType<string>()], repo, limit, null, cycle), cancellationToken))
+        door.MapGet("/{key}/next", (string key, HttpRequest http, bool? ready, string? epic, string? repo, string? cycle, int? limit, string? cursor, Next next, CancellationToken cancellationToken) =>
+                next.PreviewAsync(key, new NextRequest(ready, epic, [.. http.Query["label"].OfType<string>()], repo, limit, null, cycle), cancellationToken, cursor))
             .WithName("PreviewNext")
             .WithSummary("What the caller would be handed, in that order — the ready-for-agents list — and why the rest is not on it.")
             .ProducesProblem(StatusCodes.Status400BadRequest)

@@ -9,7 +9,7 @@ namespace Planaffe.Application.Acts;
 public sealed record NextRequest(bool? Ready, string? Epic, IReadOnlyList<string>? Label, string? Repo, int? Limit, int? Wait, string? Cycle = null);
 
 /// <summary>What <c>GET /projects/{key}/next</c> answers: the "ready for agents" list, and why the rest is not on it.</summary>
-public sealed record NextPage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, Reasons Reasons, string? Message = null);
+public sealed record NextPage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, Reasons Reasons, string? Message = null, string? NextCursor = null);
 
 /// <summary>What <c>POST /projects/{key}/next</c> answers: the issue taken, or nothing and why.</summary>
 public sealed record NextAnswer(IssueShape? Issue, Reasons Reasons, string? Message = null);
@@ -37,24 +37,30 @@ public sealed class Next(
     public const int DefaultLimit = 50;
     public const int MaximumWaitSeconds = Waits.MaximumSeconds;
 
-    public async Task<NextPage> PreviewAsync(string projectKey, NextRequest request, CancellationToken cancellationToken)
+    private sealed record Position(string Filter, NextCandidate Last);
+
+    public async Task<NextPage> PreviewAsync(string projectKey, NextRequest request, CancellationToken cancellationToken, string? cursor = null)
     {
         var limit = Paging.Limit(request.Limit, DefaultLimit);
 
         var query = await QueryAsync(projectKey, request, cancellationToken);
-        var ids = await issues.NextWorkableAsync(query, limit + 1, lockOne: false, cancellationToken);
-        var hasMore = ids.Count > limit;
-        var page = hasMore ? ids.Take(limit).ToArray() : [.. ids];
-
-        var rows = (await issues.FindLiveManyAsync(page, cancellationToken)).ToDictionary(r => r.Id);
-        var ordered = page.Select(id => rows[id]).ToArray();
+        var fingerprint = Cursor<Position>.Fingerprint(query);
+        var position = cursor is null ? null : Cursor<Position>.Decode(cursor);
+        if (cursor is not null && (position?.Last is null || position.Filter != fingerprint || position.Last.CreatedAt.Offset != TimeSpan.Zero))
+            throw new Refusal(RefusalCode.CursorInvalid, "The cursor does not match this queue.");
+        var candidates = await issues.NextWorkableAsync(query, limit + 1, false, position?.Last, cancellationToken);
+        var hasMore = candidates.Count > limit;
+        var page = candidates.Take(limit).ToArray();
+        var rows = (await issues.FindLiveManyAsync(page.Select(c => c.Id), cancellationToken)).ToDictionary(r => r.Id);
+        var ordered = page.Where(c => rows.ContainsKey(c.Id)).Select(c => rows[c.Id]).ToArray();
 
         return new NextPage(
             await assembler.SummariesAsync(ordered, cancellationToken),
             await issues.CountWorkableAsync(query, cancellationToken),
             hasMore,
             await issues.ReasonsAsync(query, cancellationToken),
-            page.Length == 0 ? await CycleMessageAsync(query, cancellationToken) : null);
+            page.Length == 0 ? await CycleMessageAsync(query, cancellationToken) : null,
+            hasMore ? Cursor<Position>.Encode(new Position(fingerprint, page[^1])) : null);
     }
 
     public async Task<NextAnswer> TakeAsync(string projectKey, NextRequest request, CancellationToken cancellationToken)
@@ -108,13 +114,13 @@ public sealed class Next(
         var taken = await transactions.RunAsync(async () =>
         {
             if (query.CurrentCycle) await cycles.LockProjectAsync(query.ProjectId, cancellationToken);
-            var ids = await issues.NextWorkableAsync(query, 1, lockOne: true, cancellationToken);
+            var ids = await issues.NextWorkableAsync(query, 1, true, null, cancellationToken);
             if (ids.Count == 0)
             {
                 return (Guid?)null;
             }
 
-            var issue = await issues.LoadForWriteAsync(ids[0], cancellationToken)
+            var issue = await issues.LoadForWriteAsync(ids[0].Id, cancellationToken)
                 ?? throw new InvalidOperationException("The issue next locked is gone.");
 
             var before = issue.Status;
