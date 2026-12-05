@@ -104,7 +104,7 @@ builder.Services.AddSingleton(InstanceSettings.FromVariables(
 
 // Projects and their labels: the bracket everything belongs to, and the one
 // extensibility the product offers.
-builder.Services.AddScoped<ProjectGroupActs>();
+builder.Services.AddScoped<WorkspaceActs>();
 builder.Services.AddScoped<CreateProject>();
 builder.Services.AddScoped<ListProjects>();
 builder.Services.AddScoped<ReadStanding>();
@@ -144,12 +144,14 @@ builder.Services.AddScoped<CommentOnIssue>();
 builder.Services.AddScoped<EditComment>();
 builder.Services.AddScoped<DeleteComment>();
 builder.Services.AddScoped<AskQuestion>();
+builder.Services.AddScoped<InboxActs>();
 builder.Services.AddScoped<AnswerQuestion>();
 builder.Services.AddScoped<ReadQuestion>();
 builder.Services.AddScoped<ListQuestions>();
 builder.Services.AddScoped<ReadHistory>();
 
 // The bracket: a theme with a living document, whose status gates nothing (VISION 7).
+builder.Services.AddScoped<CycleActs>();
 builder.Services.AddScoped<EpicAssembler>();
 builder.Services.AddScoped<CreateEpic>();
 builder.Services.AddScoped<ListEpics>();
@@ -289,10 +291,12 @@ app.MapIdentities();
 app.MapBrowserIdentity();
 app.MapDeviceLogins();
 app.MapProjects();
-app.MapProjectGroups();
+app.MapWorkspaces();
 app.MapLabels();
 app.MapIssues();
 app.MapConversation();
+app.MapInbox();
+app.MapCycles();
 app.MapEpics();
 app.MapSpaces();
 app.MapPages();

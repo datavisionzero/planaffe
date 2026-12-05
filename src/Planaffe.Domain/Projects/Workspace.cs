@@ -1,22 +1,22 @@
 namespace Planaffe.Domain.Projects;
 
-public sealed class ProjectGroup
+public sealed class Workspace
 {
-    private ProjectGroup() { }
+    private Workspace() { }
     public Guid Id { get; private init; }
     public string Name { get; private set; } = null!;
     public string? Description { get; private set; }
-    public static ProjectGroup Create(string name, string? description)
+    public static Workspace Create(string name, string? description)
     {
-        var group = new ProjectGroup { Id = Guid.CreateVersion7() };
-        group.Change(name, description);
-        return group;
+        var workspace = new Workspace { Id = Guid.CreateVersion7() };
+        workspace.Change(name, description);
+        return workspace;
     }
     public void Change(string name, string? description)
     {
         Name = Project.NormalizeName(name);
         var text = description?.Trim();
-        if (text?.Length > 500) throw new ArgumentException("A group description is at most 500 characters.");
+        if (text?.Length > 500) throw new ArgumentException("A workspace description is at most 500 characters.");
         Description = string.IsNullOrEmpty(text) ? null : text;
     }
 }

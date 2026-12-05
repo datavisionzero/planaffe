@@ -5,13 +5,10 @@ application, and the coarse permission boundary for cut three. It complements
 the product intent in [`VISION.md`](../VISION.md); the HTTP operations remain
 defined in [`api.md`](./api.md).
 
-Bulk issue changes, export and all three waiting operations remain CLI work.
-There is no board and no rich-text editor. There is one screen above the
-projects — the overview, which grades what is waiting for a human and never how
-long a backlog is
-([ADR 0024](./adr/0024-the-overview-grades-attention-not-backlog-size.md)); it
-is the only place the application answers across projects, and it is not a
-dashboard of numbers about the work. Every Markdown editor is the
+Export and all three waiting operations remain CLI work. The project overview
+grades what is waiting for a human across projects.
+[ADR 0024](./adr/0024-the-overview-grades-attention-not-backlog-size.md)
+Every Markdown editor is the
 same field over Markdown source, and every ordinary human action on one issue is
 available in the browser. Enter in that field is a line break where it is
 read, so nothing has to be known about Markdown to write one
@@ -48,7 +45,7 @@ is empty. After sign-in, the sidebar shows the running version.
 | `/:project/ready` | Ready | shared issue list with workable defaults | two-line rows, no horizontal scroll |
 | `/:project/in-progress` | In progress | shared issue list filtered to active claims | two-line rows, no horizontal scroll |
 | `/:project/needs-you` | Needs you | question, review, unready and stuck reasons, and a line where no agent could pick work up | reason and next action stay visible |
-| `/:project/issues` | All issues | shared issue list, all URL filters, and the four sorts — by epic it groups | filters open as a dismissible sheet |
+| `/:project/issues` | All issues | list or six-column board with shared filters and sort order | filters in a sheet, board with a full-width status selector |
 | `/:project/issues/new` | Create issue | title, Markdown description, priority, status, `ready`, and the five choices — labels, epic, parent, assignee, blockers | two columns from `lg`: title and description in the wide one, the eight other controls in a narrow column beside them; one column below that, in the same order, with the pairs stacked, chips wrapped and each suggestion list below its field |
 | `/:project/issues/:number` | Issue | sticky action bar, what needs attention, description and result, then tabs; editing it is guarded and a conflict is shown, not lost; a comment carries its author's edit and delete | one column; metadata as chips under the title |
 | `/:project/epics` | Epics | open epics, progress and recent activity | stacked summaries |
@@ -291,6 +288,21 @@ no motion. The celebration carries nothing that has to be read, so it is
 
 ## Issue list and detail
 
+**All issues** opens as a list on the first visit. The List and Board buttons
+remember a person's choice for each project in the browser. Shared links can
+specify `layout=list` or `layout=board`. An epic links directly to both layouts
+with its issue filter applied.
+
+The board shows each status's filtered total, including cards on later pages.
+Done and Canceled start folded. Open either header to read its cards. A card
+opens in a right-hand panel on desktop and on its own page on a phone. The
+phone shows one column at a time and its status selector includes every count.
+Dragging onto a column or choosing a card menu action performs the corresponding
+issue act. Handing in work or closing it offers a result field. Returning work
+from review offers a comment. A card's position follows the selected sort.
+Creating in Backlog or Todo prefills that status, and creating from a filtered
+board carries its selected epic and cycle into the form.
+
 Ready, In progress and All issues are presets over one cursor-paginated,
 virtualized component. Search, status, priority, label, epic, assignee, claim,
 author, blocked, `ready`, sort and order live in the URL. The server supplies
@@ -410,6 +422,12 @@ grace period. Adding and removing a blocker lives in the relationships tab.
 Narrow screens get status, priority, `ready` and the epic as a chip line
 directly under the title; the metadata column itself starts at the medium
 breakpoint and carries the rest.
+
+## Cycles
+
+Open **Cycles** beside **Epics** to create a named period or open an existing one. Planned and active periods link to the filtered issue list and board. Select issue checkboxes in **All issues**, choose the destination and use **Assign cycle**. An issue's details also offer its cycle directly.
+
+When finishing the active cycle, select a successor and check the unfinished issues to carry. The remaining unfinished issues become unplanned. The successor may start in the same action. A finished cycle offers a read-only list and board of its recorded statuses. Opening an issue leads to its current detail.
 
 ## Action matrix
 
@@ -606,17 +624,18 @@ for the time to the first frame: without a browser driver it is not
 reproducibly measurable, and a number that depends on the machine it was taken
 on is worse than no number at all.
 
-## Project selection and groups
+<a id="project-selection-and-groups"></a>
 
-The header's project button and `p` open a spacious searchable dialog. Search
-matches name, key and group; group buttons narrow the list. Arrow keys and
-Enter open a result, Escape dismisses, and the current project is marked.
-Switching retains the current view. On narrow screens the group navigation
-becomes a horizontal strip above the results. Overview and Create project
-remain directly available. Loading, failed reads and empty results have
-distinct states.
+## Project selection and workspaces
 
-The overview has collapsible project groups and a bookmarkable `group` filter.
-Group headers indicate attention even when collapsed. Administrators manage
-groups from the overview and assign projects in General project settings.
-Dissolving a group asks for confirmation and keeps all projects intact.
+The header shows the workspace and project. Its button and `p` open the
+searchable switcher. Search matches project names, keys and workspace names.
+Choosing a workspace narrows the project list. Arrow keys and Enter open a
+project in the current view, including the board layout. Escape dismisses the
+switcher. A separate overview button opens the selected workspace's projects.
+Projects with no workspace are available from the same switcher.
+
+The overview has collapsible workspaces and a bookmarkable `workspace` filter.
+Old `group` links also work. Workspace headers indicate attention when collapsed.
+Administrators manage workspaces in the overview and assign them in project
+settings. Dissolving a workspace asks for confirmation and preserves its projects.

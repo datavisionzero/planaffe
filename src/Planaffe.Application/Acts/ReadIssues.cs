@@ -36,7 +36,8 @@ public sealed record IssueListRequest(
     string? Order,
     string? Cursor,
     int? Limit,
-    int? Wait);
+    int? Wait,
+    Guid? Cycle = null);
 
 /// <summary>The page and its validator, or an unchanged long-poll answer.</summary>
 public sealed record IssuePageAnswer(IssuePage? Page, string ETag);
@@ -251,7 +252,8 @@ public sealed class ListIssues(
             request.Blocked,
             request.HasOpenQuestion,
             Search(request.Search),
-            request.Deleted ?? false);
+            request.Deleted ?? false,
+            request.Cycle);
     }
 
     private async Task<(Guid? Id, bool None)> IdentityFilterAsync(

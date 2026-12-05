@@ -400,6 +400,28 @@ That cycle is also written out as a paragraph to copy: [`agents-md.md`](./agents
 is the block a user pastes into the `AGENTS.md` of their own repository, so that
 nobody has to explain to every project again how tickets work here.
 
+## Project cycles
+
+`pa cycle create "December" 2026-12-01 2026-12-14` creates a planned period. `pa cycle list` shows its ID. Use that ID wherever a command below shows `ID`.
+
+```sh
+pa cycle assign ID PLAN-12 PLAN-19
+pa cycle start ID
+pa issue list --cycle ID
+pa next --claim --cycle current
+pa cycle view ID
+pa cycle finish ID --successor NEXT_ID --carry PLAN-12 --unplan PLAN-19 --start-successor
+```
+
+Use `pa issue create "Write release notes" --cycle ID` to plan an issue at creation. Use `pa cycle assign none PLAN-12` to unplan it. Each unfinished issue needs a decision when the cycle finishes. Omit `--start-successor` to leave the selected successor planned. The finished period keeps the issue statuses and counts it had at finish. Ordinary `pa next` continues to select across the project.
+
+## Personal inbox
+
+`pa inbox list` shows the signed-in user's assignments and questions across
+accessible projects. Set `--project KEY` or `--workspace ID` to narrow the
+selection. Follow `--cursor` to the next page. `pa inbox read ID` marks the
+listed entry as read. Questions carry their answered state independently.
+
 ## Working on it
 
 ```sh
@@ -414,11 +436,12 @@ as a Go tool dependency of the module; CI runs the same three commands. A
 release builds `cmd/pa` per platform with
 `-ldflags "-X github.com/datavisionzero/planaffe/src/cli/internal/version.Version=<tag>"`.
 
-## Project groups
+## Workspaces
 
-`pa project-group list` lists visible groups. Administrators use
-`pa project-group create NAME --description TEXT`,
-`pa project-group edit ID NAME --description TEXT` (replaces the description),
-and `pa project-group dissolve ID`. Dissolving preserves all projects.
-`pa project edit KEY --group UUID` assigns a project; `--group ""` removes
-the assignment. All commands support `--json`.
+Use `pa workspace list` to see accessible workspaces. Administrators can create
+one with `pa workspace create NAME --description TEXT`, replace its details with
+`pa workspace edit ID NAME --description TEXT`, and dissolve it with
+`pa workspace dissolve ID`. Projects survive dissolution.
+`pa project edit KEY --workspace UUID` assigns a project. Pass an empty string
+to remove its assignment. The former command `project-group` and flag `--group`
+remain available. All commands support `--json`.

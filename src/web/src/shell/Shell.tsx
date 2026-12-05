@@ -1,15 +1,16 @@
 import { CommandIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { matchPath, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { EpicsView } from "@/epics/EpicsView";
+import { issueLayout, newBoardIssuePath } from "@/issues/issueLayout";
+import { useSession } from "@/session/useSession";
 import { IssueListView } from "@/issues/IssueListView";
 import { NeedsYouView } from "@/issues/NeedsYouView";
 import { LabelsView } from "@/projects/LabelsView";
 import { ProjectSwitcher } from "@/projects/ProjectSwitcher";
-import { NewProjectView } from "@/projects/NewProjectView";
 import { OverviewView } from "@/projects/OverviewView";
 import { ProjectsContext } from "@/projects/context";
 import { useProjects, type Projects } from "@/projects/useProjects";
@@ -25,7 +26,6 @@ import { AccountMenu } from "./AccountMenu";
 import { AppSidebar, type Area } from "./AppSidebar";
 import { AttentionContext } from "./attention";
 import { useAttentionState } from "./useAttention";
-import { Palette } from "./Palette";
 import { ScreenErrorBoundary } from "./ScreenErrorBoundary";
 import { Keys, ShortcutsDialog } from "./ShortcutsDialog";
 import { is, overlaid, typing } from "./shortcuts";
@@ -42,8 +42,13 @@ import { views } from "./views";
 // show Markdown. The paragraph above said otherwise, and so did
 // `docs/human-interface.md`.
 const IssueView = lazy(() => import("@/issues/IssueView").then((module) => ({ default: module.IssueView })));
+const InboxView = lazy(() => import("@/issues/InboxView").then((module) => ({ default: module.InboxView })));
 const NewIssueView = lazy(() => import("@/issues/IssueEditor").then((module) => ({ default: module.NewIssueView })));
+const CyclesView = lazy(() => import("@/cycles/CyclesView").then(module => ({ default: module.CyclesView })));
+const CycleView = lazy(() => import("@/cycles/CyclesView").then(module => ({ default: module.CycleView })));
 const EpicView = lazy(() => import("@/epics/EpicView").then((module) => ({ default: module.EpicView })));
+const Palette = lazy(() => import("./Palette").then((module) => ({ default: module.Palette })));
+const NewProjectView = lazy(() => import("@/projects/NewProjectView").then((module) => ({ default: module.NewProjectView })));
 const NewEpicView = lazy(() => import("@/epics/EpicView").then((module) => ({ default: module.NewEpicView })));
 const ReleaseView = lazy(() => import("@/releases/ReleaseView").then((module) => ({ default: module.ReleaseView })));
 // The project's settings reach `MarkdownField` too, since the instructions
@@ -64,6 +69,7 @@ export function Shell() {
   const navigate = useNavigate();
   const list = useProjects();
   const projects = list.projects;
+  const { me } = useSession();
   const spaceList = useSpaceState();
   const spaces = spaceList.spaces;
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -80,6 +86,16 @@ export function Shell() {
     projects.at === "known" && projectKey !== undefined
       ? projects.projects.find((project) => project.key === projectKey)
       : undefined;
+
+  const createIssue = useCallback(() => {
+    if (!current) return;
+    const query = new URLSearchParams(location.search);
+    if (viewPath === "issues" && issueLayout(me.id, current.key, query) === "board") {
+      void navigate(newBoardIssuePath(current.key, query), { state: { fromBoard: location.pathname + location.search } });
+    } else {
+      void navigate(`/${current.key}/issues/new`);
+    }
+  }, [current, viewPath, me.id, location.pathname, location.search, navigate]);
 
   // Which of the two areas the frame is standing in (VISION 18). It is read
   // from the address like everything else about the frame: the knowledge base
@@ -141,19 +157,22 @@ export function Shell() {
         // The project the frame is standing in, not the one in the address:
         // `/settings` matches `/:project/*` too, and nothing is created there.
         event.preventDefault();
-        void navigate(`/${current.key}/issues/new`);
+        createIssue();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [current, knowledge, navigate]);
+  }, [current, knowledge, createIssue]);
 
   // How much is waiting for a human, held once for the frame: the sidebar
   // draws the number and the "Needs you" screen shares the wake pulse that
   // keeps it current (epic "Attention").
   const attention = useAttentionState(current?.key);
 
+  const switchView = !current ? "ready" : currentView === "issues"
+    ? `issues?layout=${issueLayout(me.id, current.key, new URLSearchParams(location.search))}`
+    : currentView;
   const known = projects.at === "known" ? projects.projects : [];
 
   return (
@@ -166,7 +185,7 @@ export function Shell() {
     <AttentionContext.Provider value={attention}>
     <SidebarProvider>
       <AppSidebar area={area} />
-      <SidebarInset>
+      <SidebarInset className={viewPath === "issues" && switchView === "issues?layout=board" ? "h-dvh min-h-0 min-w-0" : "min-w-0"}>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <SidebarTrigger className="md:hidden" />
           <Separator orientation="vertical" className="mr-1 h-4! md:hidden" />
@@ -185,7 +204,7 @@ export function Shell() {
             <ProjectSwitcher
               projects={projects}
               current={current}
-              viewPath={current === undefined ? "ready" : currentView}
+              viewPath={switchView}
               open={switcherOpen}
               onOpenChange={setSwitcherOpen}
               reload={list.reload}
@@ -222,12 +241,13 @@ export function Shell() {
           <Route path="/settings/*" element={<SettingsView />} />
           <Route path="/admin/*" element={<Suspense fallback={<Busy title="Loading the screen…" />}><AdminView /></Suspense>} />
           <Route path="/projects" element={<OverviewView />} />
+          <Route path="/inbox" element={<Suspense fallback={<Busy title="Loading inbox…" />}><InboxView /></Suspense>} />
           <Route path="/spaces" element={<SpacesView />} />
           <Route path="/spaces/:name" element={<SpaceView />} />
           <Route path="/spaces/:name/settings/*" element={<SpaceSettingsView />} />
           <Route path="/spaces/:name/new" element={<Suspense fallback={<Busy title="Loading the screen…" />}><NewPageView /></Suspense>} />
           <Route path="/spaces/:name/pages/*" element={<Suspense fallback={<Busy title="Loading the screen…" />}><PageView /></Suspense>} />
-          <Route path="/projects/new" element={<NewProjectView />} />
+          <Route path="/projects/new" element={<Suspense fallback={<Busy title="Loading the screen…" />}><NewProjectView /></Suspense>} />
           <Route path="/:project">
             <Route index element={<Navigate to="ready" replace />} />
             {views
@@ -238,6 +258,8 @@ export function Shell() {
             <Route path="needs-you" element={<NeedsYouView />} />
             <Route path="issues/new" element={<Suspense fallback={<Busy title="Loading the screen…" />}><NewIssueView /></Suspense>} />
             <Route path="issues/:number" element={<Suspense fallback={<Busy title="Loading the screen…" />}><IssueView /></Suspense>} />
+            <Route path="cycles" element={<Suspense fallback={<Busy title="Loading cycles…" />}><CyclesView /></Suspense>} />
+            <Route path="cycles/:id" element={<Suspense fallback={<Busy title="Loading cycle…" />}><CycleView /></Suspense>} />
             <Route path="epics" element={<EpicsView />} />
             <Route path="epics/new" element={<Suspense fallback={<Busy title="Loading the screen…" />}><NewEpicView /></Suspense>} />
             <Route path="epics/:number" element={<Suspense fallback={<Busy title="Loading the screen…" />}><EpicView /></Suspense>} />
@@ -250,7 +272,9 @@ export function Shell() {
         </ScreenErrorBoundary>
       </SidebarInset>
 
-      <Palette
+      {paletteOpen && <Suspense fallback={null}><Palette
+        switchView={switchView}
+        createIssue={createIssue}
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
         projects={known}
@@ -259,7 +283,7 @@ export function Shell() {
         space={space}
         knowledge={knowledge}
         onShortcuts={() => setShortcutsOpen(true)}
-      />
+      /></Suspense>}
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </SidebarProvider>
     </AttentionContext.Provider>

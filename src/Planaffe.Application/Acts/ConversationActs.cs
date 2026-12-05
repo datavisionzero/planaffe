@@ -213,6 +213,7 @@ public sealed class AskQuestion(
     ICallerIdentity callerIdentity,
     IIdentities identities,
     IIssues issues,
+    IInbox inbox,
     ProjectScope scope,
     ITransactions transactions,
     InstanceSettings settings,
@@ -237,6 +238,10 @@ public sealed class AskQuestion(
             var now = clock.GetUtcNow();
             var asked = Validated.Field("question", () => Question.Ask(issue.ProjectId, issue.Id, text!, caller.Id, now));
             issues.Add(asked);
+            var assignee = issue.AssigneeId is { } id ? await identities.FindAsync(id, cancellationToken) : null;
+            var recipient = assignee is User user ? user.Id : caller.OwnerId;
+            if (recipient is { } userId && userId != caller.Id)
+                await inbox.DeliverAsync(userId, issue.ProjectId, issue.Id, asked.Id, now, cancellationToken);
             issue.Touch(now);
             issue.ExtendClaimIfHeldBy(caller.Id, caller.Kind, now, settings.ClaimExpiry);
 

@@ -50,10 +50,12 @@ public sealed class ContractTests(PostgresFixture postgres)
                 "/issues", "/issues/{key}", "/issues/{key}/blocked-by/{blockerKey}", "/issues/{key}/claim", "/issues/{key}/close",
                 "/issues/{key}/comments", "/issues/{key}/history", "/issues/{key}/labels/{name}", "/issues/{key}/questions",
                 "/issues/{key}/release", "/issues/{key}/reopen", "/issues/{key}/restore", "/issues/{key}/review",
-                "/me", "/me/email", "/me/metadata", "/me/password", "/me/token",
+                "/me", "/me/email", "/me/inbox", "/me/inbox/{id}/read", "/me/metadata", "/me/password", "/me/token",
                 "/pages", "/password-recovery", "/password-recovery/complete",
                 "/project-groups", "/project-groups/{id}",
-                "/projects", "/projects/{key}", "/projects/{key}/labels", "/projects/{key}/labels/{name}",
+                "/projects", "/projects/{key}", "/projects/{key}/cycles", "/projects/{key}/cycles/assign",
+                "/projects/{key}/cycles/{id}", "/projects/{key}/cycles/{id}/finish", "/projects/{key}/cycles/{id}/start",
+                "/projects/{key}/labels", "/projects/{key}/labels/{name}",
                 "/projects/{key}/labels/{name}/restore", "/projects/{key}/needs-you", "/projects/{key}/next",
                 "/projects/{key}/releases", "/projects/{key}/releases/publish", "/projects/{key}/releases/{name}",
                 "/projects/{key}/releases/{name}/issues/{issue}", "/projects/{key}/releases/{name}/retract", "/projects/{key}/restore",
@@ -65,7 +67,7 @@ public sealed class ContractTests(PostgresFixture postgres)
                 "/standing",
                 "/tokens", "/tokens/{id}", "/users", "/users/{id}", "/users/{id}/deactivate",
                 "/users/{id}/invitation", "/users/{id}/invitation-link", "/users/{id}/reactivate",
-                "/users/{id}/recovery-link", "/version",
+                "/users/{id}/recovery-link", "/version", "/workspaces", "/workspaces/{id}",
             ],
             paths);
 

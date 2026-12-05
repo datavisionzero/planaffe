@@ -22,7 +22,8 @@ public sealed record NewIssue(
     string? Assignee,
     IReadOnlyList<string>? BlockedBy,
     IReadOnlyList<string>? Blocks,
-    IssueStatus? Status);
+    IssueStatus? Status,
+    Guid? Cycle = null);
 
 public sealed record CreateIssuesRequest(string? Project, IReadOnlyList<NewIssue>? Issues);
 
@@ -40,11 +41,13 @@ public sealed class CreateIssues(
     IEpics epics,
     IIdentities identities,
     IIssues issues,
+    IInbox inbox,
     IHistory history,
     ITransactions transactions,
     IssueAssembler assembler,
     InstanceSettings settings,
-    TimeProvider clock)
+    TimeProvider clock,
+    ICycles cycles)
 {
     public const int MaximumPerRequest = 100;
 
@@ -125,6 +128,8 @@ public sealed class CreateIssues(
                 issue.AttachTo(plan.Epic?.Id, now);
 
                 issues.Add(issue);
+                if (plan.Assignee is User recipient && recipient.Id != caller.Id)
+                    await inbox.DeliverAsync(recipient.Id, project.Id, issue.Id, null, now, cancellationToken);
                 history.Add(HistoryEntry.OnIssue(issue.Id, caller.Id, now, HistoryField.Created));
 
                 foreach (var label in plan.Labels)
@@ -147,6 +152,12 @@ public sealed class CreateIssues(
             }
 
             await issues.SaveAsync(cancellationToken);
+
+            foreach (var group in plans.Select((plan, index) => (plan.Item.Cycle, rows[index].Number)).Where(x => x.Cycle.HasValue).GroupBy(x => x.Cycle))
+            {
+                // Allocation above owns the project row lock through commit.
+                await cycles.AssignAsync(project.Id, group.Key, group.Select(x => x.Number).ToArray(), caller.Id, cancellationToken);
+            }
 
             // Parent links are resolved only after every row exists so refs may
             // point forward in the same bulk request.

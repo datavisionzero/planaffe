@@ -20,6 +20,7 @@ const instanceRoutes = [
   "/me",
   "/openapi",
   "/project-groups",
+  "/workspaces",
   "/projects",
   "/questions",
   "/password-recovery",

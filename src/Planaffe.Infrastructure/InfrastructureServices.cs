@@ -44,15 +44,17 @@ public static class InfrastructureServices
         services.AddScoped<IIdentities, Identities>();
         services.AddScoped<ITokens, Tokens>();
         services.AddScoped<IMcpClients, McpClients>();
-        services.AddScoped<IProjectGroups, ProjectGroups>();
+        services.AddScoped<IWorkspaces, Workspaces>();
         services.AddScoped<IProjects, Projects>();
         services.AddScoped<IProjectAccess, ProjectAccesses>();
         services.AddScoped<ILabels, Labels>();
+        services.AddScoped<ICycles, Cycles>();
         services.AddScoped<IEpics, Epics>();
         services.AddScoped<ISpaces, Spaces>();
         services.AddScoped<ISpaceAccess, SpaceAccesses>();
         services.AddScoped<IPages, Pages>();
         services.AddScoped<IIssues, Issues>();
+        services.AddScoped<IInbox, Inbox>();
         services.AddScoped<IReleases, Releases>();
         services.AddScoped<IHistory, History>();
         services.AddScoped<ITransactions, Transactions>();

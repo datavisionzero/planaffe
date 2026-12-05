@@ -60,7 +60,7 @@ export function IssueView() {
   return <IssueContent key={key} issueKey={key} />;
 }
 
-function IssueContent({ issueKey: key }: { issueKey: string }) {
+export function IssueContent({ issueKey: key }: { issueKey: string }) {
   const location = useLocation();
   const narrow = useIsMobile();
   const fromNeedsYou = new URLSearchParams(location.search).get("from") === "needs-you";
@@ -77,6 +77,11 @@ function IssueContent({ issueKey: key }: { issueKey: string }) {
   const [flowRevision, setFlowRevision] = useState(0);
   const [deleted, setDeleted] = useState<{ until: string | null }>();
   const current = state !== undefined && state.key === key ? state : { key, issue: asking, history: asking };
+  useEffect(() => {
+    if (current.issue.at === "known" && location.hash.startsWith("#question-")) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "center" });
+    }
+  }, [current.issue.at, location.hash]);
   const stateRef = useRef(state);
   const editingRef = useRef(editing);
   const dirtyRef = useRef(dirty);

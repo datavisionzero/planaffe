@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"github.com/spf13/cobra"
 
 	"github.com/datavisionzero/planaffe/src/cli/internal/api"
@@ -37,6 +38,7 @@ func newNext(g *globals) *cobra.Command {
 	var (
 		claim  bool
 		ready  bool
+		cycle  string
 		epic   string
 		labels []string
 		repo   string
@@ -105,7 +107,7 @@ cannot be split. Exit 8 when nothing is workable, with the reasons.`,
 			if !claim {
 				// The generated params carry no `label`; the query is built by
 				// the editor so that `label` repeats the way the API reads it.
-				resp, err := client.Checked(c.PreviewNextWithResponse(ctx, project, &api.PreviewNextParams{Ready: readyPtr, Epic: epicPtr, Repo: repoPtr},
+				resp, err := client.Checked(c.PreviewNextWithResponse(ctx, project, &api.PreviewNextParams{Cycle: optional(cycle), Ready: readyPtr, Epic: epicPtr, Repo: repoPtr},
 					repeated("label", labels)))
 				if err != nil {
 					return err
@@ -115,6 +117,9 @@ cannot be split. Exit 8 when nothing is workable, with the reasons.`,
 				}
 				render.Summaries(out, resp.JSON200.Items)
 				if len(resp.JSON200.Items) == 0 {
+					if resp.JSON200.Message != nil {
+						fmt.Fprintln(out, *resp.JSON200.Message)
+					}
 					render.Reasons(out, resp.JSON200.Reasons)
 					return emptyResult{}
 				}
@@ -131,7 +136,7 @@ cannot be split. Exit 8 when nothing is workable, with the reasons.`,
 					waitPtr = &value
 				}
 
-				resp, err := client.Checked(c.TakeNextWithResponse(ctx, project, api.NextRequest{Ready: readyPtr, Epic: epicPtr, Repo: repoPtr, Label: labelPtr, Wait: waitPtr}))
+				resp, err := client.Checked(c.TakeNextWithResponse(ctx, project, api.NextRequest{Cycle: optional(cycle), Ready: readyPtr, Epic: epicPtr, Repo: repoPtr, Label: labelPtr, Wait: waitPtr}))
 				if err != nil {
 					return err
 				}
@@ -144,6 +149,9 @@ cannot be split. Exit 8 when nothing is workable, with the reasons.`,
 					} else if resp.JSON200.Issue != nil {
 						render.Issue(out, *resp.JSON200.Issue)
 					} else {
+						if resp.JSON200.Message != nil {
+							fmt.Fprintln(out, *resp.JSON200.Message)
+						}
 						render.Reasons(out, resp.JSON200.Reasons)
 					}
 
@@ -162,6 +170,7 @@ cannot be split. Exit 8 when nothing is workable, with the reasons.`,
 	cmd.Flags().BoolVar(&ready, "ready", false, "only flagged issues, even where triage is not required")
 	cmd.Flags().StringVar(&epic, "epic", "", "only this epic's issues, or none for issues without an epic")
 	cmd.Flags().StringArrayVar(&labels, "label", nil, "only issues carrying this label; repeatable, all must match")
+	cmd.Flags().StringVar(&cycle, "cycle", "", "use current to select only work in the active cycle")
 	cmd.Flags().StringVar(&repo, "repo", "", "the `repo` label of this repository, or `none`; defaults to the .planaffe file")
 	cmd.Flags().IntVar(&wait, "wait", 0, "wait this many seconds for a workable issue; requires --claim")
 

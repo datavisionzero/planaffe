@@ -49,7 +49,7 @@ export function Conversation({ issue, onChanged }: { issue: Issue; onChanged: (i
       ? <p className="text-sm text-muted-foreground">Nothing has been said on this issue yet.</p>
       : entries.map((entry) => entry.kind === "comment"
         ? <CommentEntry key={entry.value.id} issue={issue} comment={entry.value} onChanged={onChanged} onRemoved={removed} />
-        : <article key={entry.value.id}>
+        : <article key={entry.value.id} id={entry.value.answer === null ? undefined : `question-${entry.value.id}`}>
             <Eyebrow>{entry.value.answer === null ? "Open question" : "Question"}</Eyebrow>
             <Markdown className="mt-1">{entry.value.question}</Markdown>
             <Byline name={entry.value.asked_by.name} at={entry.value.asked_at} />

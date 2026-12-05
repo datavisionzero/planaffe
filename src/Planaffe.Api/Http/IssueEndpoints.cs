@@ -64,6 +64,7 @@ public static class IssueEndpoints
                 int? priority_min,
                 int? priority_max,
                 string? epic,
+                Guid? cycle,
                 string? assignee,
                 string? claimed,
                 string? author,
@@ -87,7 +88,7 @@ public static class IssueEndpoints
                         priority_min,
                         priority_max,
                         [.. http.Query["label"].OfType<string>()],
-                        epic, assignee, claimed, author, blocked, has_open_question, q, deleted, sort, order, cursor, limit, wait),
+                        epic, assignee, claimed, author, blocked, has_open_question, q, deleted, sort, order, cursor, limit, wait, cycle),
                     http.Headers.IfNoneMatch,
                     cancellationToken);
                 response.Headers.ETag = answer.ETag;
@@ -171,9 +172,10 @@ public static class IssueEndpoints
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
         // The acts on an issue (ADR 0016): each returns the complete issue.
-        door.MapPost("/{key}/claim", (string key, ClaimRequest? request, ClaimIssue claim, CancellationToken cancellationToken) =>
-                claim.ExecuteAsync(key, request?.Force ?? false, cancellationToken))
+        door.MapPost("/{key}/claim", (string key, ClaimRequest? request, ClaimIssue claim, HttpRequest http, CancellationToken cancellationToken) =>
+                claim.ExecuteAsync(key, request?.Force ?? false, cancellationToken, ChangeIssue.Expected(http.Headers.IfMatch.ToString())))
             .WithName("ClaimIssue")
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Claim: taken when unclaimed or expired, extended when held by the caller, `claim-held` otherwise unless `force`.")
             .Produces<IssueShape>()
             .ProducesProblem(StatusCodes.Status403Forbidden)
@@ -181,18 +183,20 @@ public static class IssueEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        door.MapPost("/{key}/release", (string key, ReleaseIssue release, CancellationToken cancellationToken) =>
-                release.ExecuteAsync(key, cancellationToken))
+        door.MapPost("/{key}/release", (string key, ReleaseIssue release, HttpRequest http, CancellationToken cancellationToken) =>
+                release.ExecuteAsync(key, cancellationToken, ChangeIssue.Expected(http.Headers.IfMatch.ToString())))
             .WithName("ReleaseIssue")
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Let go: the claim is cleared and the status is todo. The holder, or a user.")
             .Produces<IssueShape>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        door.MapPost("/{key}/close", (string key, CloseRequest? request, MoveIssue move, CancellationToken cancellationToken) =>
-                move.CloseAsync(key, request ?? new CloseRequest(null, null), cancellationToken))
+        door.MapPost("/{key}/close", (string key, CloseRequest? request, MoveIssue move, HttpRequest http, CancellationToken cancellationToken) =>
+                move.CloseAsync(key, request ?? new CloseRequest(null, null), cancellationToken, ChangeIssue.Expected(http.Headers.IfMatch.ToString())))
             .WithName("CloseIssue")
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Close as done or canceled. An agent's close lands in review where review is required; a user's lands where it says.")
             .Produces<IssueShape>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -200,18 +204,20 @@ public static class IssueEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        door.MapPost("/{key}/review", (string key, ReviewRequest? request, MoveIssue move, CancellationToken cancellationToken) =>
-                move.ReviewAsync(key, request ?? new ReviewRequest(null), cancellationToken))
+        door.MapPost("/{key}/review", (string key, ReviewRequest? request, MoveIssue move, HttpRequest http, CancellationToken cancellationToken) =>
+                move.ReviewAsync(key, request ?? new ReviewRequest(null), cancellationToken, ChangeIssue.Expected(http.Headers.IfMatch.ToString())))
             .WithName("ReviewIssue")
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Hand in explicitly, whatever the switch says. Clears the claim; no closed_at.")
             .Produces<IssueShape>()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status422UnprocessableEntity);
 
-        door.MapPost("/{key}/reopen", (string key, ReopenRequest? request, MoveIssue move, CancellationToken cancellationToken) =>
-                move.ReopenAsync(key, request ?? new ReopenRequest(null), cancellationToken))
+        door.MapPost("/{key}/reopen", (string key, ReopenRequest? request, MoveIssue move, HttpRequest http, CancellationToken cancellationToken) =>
+                move.ReopenAsync(key, request ?? new ReopenRequest(null), cancellationToken, ChangeIssue.Expected(http.Headers.IfMatch.ToString())))
             .WithName("ReopenIssue")
+            .ProducesProblem(StatusCodes.Status412PreconditionFailed)
             .WithSummary("Back to todo from review, done or canceled; the comment is written first and expected on the way back from review.")
             .Produces<IssueShape>()
             .ProducesProblem(StatusCodes.Status404NotFound)

@@ -196,6 +196,15 @@ purpose: a foreign origin cannot match it. Missing or mismatched protection is
 request is not subject to either browser check. If both credentials arrive,
 Bearer authentication wins and the cookie is ignored.
 
+## Personal inbox
+
+The personal inbox at `GET /me/inbox` returns `items` and an opaque
+`next_cursor`. Users may narrow it by project key or workspace ID. Each item
+identifies an issue and, for a question, its question ID and answered state.
+`PUT /me/inbox/{id}/read` marks the caller's entry as read and returns 204.
+Both operations check current project access. Agent tokens cannot open a
+user's inbox.
+
 ## Pagination
 
 Every collection returns a page:
@@ -356,7 +365,9 @@ An issue's, an epic's and a page's `updated_at` is the object's version. A `PATC
 carry `If-Match: "<updated_at>"` — the value as the client last read it,
 quoted — and is refused with `stale` when the object has changed since,
 carrying the current object so the client can merge and try again. Without the
-header the write goes through.
+header the write goes through. The claim, release, review, close and reopen
+issue actions also accept this header. They compare the version while holding
+the issue lock, so a stale board gesture cannot release a newer claim.
 
 This is the guard the epic's description and a page's body need as living
 documents that several agents — and a human in the browser — edit (VISION 7): a read-modify-write with the header cannot
@@ -472,6 +483,23 @@ metadata back channel (`PATCH /me/metadata`) is cut two.
 | `PATCH` | `/projects/{key}/labels/{name}` | any | `{ name?, group?, description? }`. Changing the group is refused with `validation` when an issue or an epic would end up with two labels of the new group; `issues` and `epics` list them |
 | `DELETE` | `/projects/{key}/labels/{name}` | any | soft delete; the label vanishes from every issue; 204 |
 | `POST` | `/projects/{key}/labels/{name}/restore` | any | back, with its attachments. Refused with `validation`, `issues` and `epics` as on a group change, when one of them took another label of the group while this one was gone |
+
+### Cycles
+
+All cycle endpoints below use the prefix `/projects/{key}/cycles` and require project access. A user or agent may perform each act. An ID is the UUID returned by create or list.
+
+| Method and suffix | Result |
+| --- | --- |
+| `GET` | List periods, dates, lifecycle state, starter and finisher. |
+| `POST` | Create a planned period with `name`, `start_date` and `end_date` (YYYY-MM-DD). |
+| `GET /{id}` | Read the period, issues, and separate open, done and canceled counts. A finished period returns recorded statuses. A deleted issue has a null key and title. |
+| `POST /{id}/start` | Start the period. Only one cycle may be active per project. |
+| `POST /assign` | Assign the issue keys in `issues` to the supplied `cycle` UUID. Supply `null` to unplan them. |
+| `POST /{id}/finish` | Finish and snapshot. Supply `carry` and `unplan` as arrays containing a decision for each unfinished issue, an optional `successor` UUID, and `start_successor`. Carrying or starting requires a planned successor. A stale selection must be reviewed again. |
+
+A period can overlap another. The server computes `end_date_reached` for an active period on the day after its inclusive end date in the instance's local time zone. Finishing is explicit. Each issue can independently belong to one planned or active cycle, including a sub-issue. `GET /issues?project=PLAN&cycle=<id>` filters current assignments. Each item supplied to `POST /issues` may include a `cycle` UUID. The complete issue includes its current cycle.
+
+Both the preview and claim forms of `/projects/{key}/next` accept `cycle=current`. With it, only eligible work in the active cycle can be returned. An empty answer includes a message distinguishing a missing active cycle from an active cycle with no eligible work.
 
 ### Next
 
@@ -1195,16 +1223,17 @@ There is no comment endpoint and no history endpoint on a page. Whoever has
 something to do makes a ticket, which is what keeps the discussion in one
 place; the history is written and read from the database, as an epic's is.
 
-## Project groups
+## Workspaces
 
-`GET /project-groups` returns `{ id, name, description }` records. Administrators
-see every group; other callers see only groups containing a live project they
-can access. `POST /project-groups` creates a group and returns 201.
-`PUT /project-groups/{id}` replaces its name and description;
-`DELETE /project-groups/{id}` dissolves it and returns 204. These writes require
-an administrator. Names are unique and case-sensitive.
+`GET /workspaces` returns records containing `id`, `name` and `description`.
+Administrators see every workspace. Other callers see workspaces containing a
+live project they can access. Administrators can create a workspace with
+`POST /workspaces` (201), replace its name and description with
+`PUT /workspaces/{id}`, and dissolve it with `DELETE /workspaces/{id}` (204).
+Names are unique and case-sensitive.
 
-Project and standing responses carry nullable `group_id`. In
-`PATCH /projects/{key}`, an omitted `group_id` preserves membership, a UUID
-assigns a group, and null removes it. Assignment requires administrator role
-and access to the project. Group membership never grants access.
+Project and standing responses include the nullable `workspace_id`.
+In `PATCH /projects/{key}`, a UUID assigns a workspace and null removes it.
+Omitting the field preserves membership. Assignment requires administrator
+privileges and project access. Existing clients can use `/project-groups` and
+the `group_id` field with the same IDs and permissions.

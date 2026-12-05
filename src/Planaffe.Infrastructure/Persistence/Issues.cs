@@ -135,6 +135,8 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
                 where p.id = d.parent_id and p.status not in ('backlog', 'done', 'canceled')
                   and not exists (select 1 from blocker pb join derived pf on pf.id = pb.blocker_id
                                    where pb.blocked_id = p.id and pf.status not in ('done', 'canceled'))))
+           and (not {10} or exists (select 1 from cycle_assignment a join cycle c on c.id = a.cycle_id
+                                    where a.issue_id = i.id and c.started_at is not null and c.finished_at is null))
            and ({3}::uuid is null or d.epic_id = {3}::uuid)
            and (not {8} or d.epic_id is null)
            and (not {8} or i.epic_id is null)
@@ -182,7 +184,7 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
 
     public async Task<bool> IsWorkableAsync(Guid issueId, NextQuery query, CancellationToken cancellationToken)
     {
-        var sql = "select exists (" + Workable + " and d.id = {10}) as \"Value\"";
+        var sql = "select exists (" + Workable + " and d.id = {11}) as \"Value\"";
         var parameters = Parameters(query, 0).Append(issueId).ToArray();
         return (await context.Database.SqlQueryRaw<bool>(sql, parameters).ToListAsync(cancellationToken))[0];
     }
@@ -190,6 +192,10 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
     public async Task<Reasons> ReasonsAsync(NextQuery query, CancellationToken cancellationToken)
     {
         var open = Live().Where(r => r.ProjectId == query.ProjectId && r.Status != IssueStatus.Done && r.Status != IssueStatus.Canceled);
+
+        if (query.CurrentCycle)
+            open = open.Where(r => context.Set<CycleAssignment>().Any(a => a.IssueId == r.Id &&
+                context.Set<Cycle>().Any(c => c.Id == a.CycleId && c.StartedAt != null && c.FinishedAt == null)));
 
         if (query.EpicNone)
         {
@@ -594,6 +600,7 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
         limit,
         query.EpicNone,
         clock.GetUtcNow(),
+        query.CurrentCycle,
     ];
 
     // Two statements, deliberately. The lock is its own statement, because a
@@ -873,6 +880,9 @@ public sealed class Issues(PlanaffeDbContext context, TimeProvider clock) : IIss
         {
             rows = rows.Where(r => r.ProjectId == projectId);
         }
+
+        if (query.CycleId is { } cycleId)
+            rows = rows.Where(r => context.Set<CycleAssignment>().Any(a => a.IssueId == r.Id && a.CycleId == cycleId));
 
         if (query.Statuses.Count > 0)
         {

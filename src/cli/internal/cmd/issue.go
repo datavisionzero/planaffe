@@ -37,6 +37,7 @@ func newIssueCreate(g *globals) *cobra.Command {
 		ready           bool
 		labels          []string
 		epic            string
+		cycle           string
 		parent          string
 		assignee        string
 		blockedBy       []string
@@ -87,6 +88,12 @@ the .planaffe file is added unless --repo none says otherwise.`,
 					return err
 				}
 				item := api.NewIssue{Title: &args[0], Description: description, Epic: optional(epic), Parent: optional(parent), Assignee: optional(assignee)}
+				if cycle != "" {
+					item.Cycle, err = cycleID(cycle)
+					if err != nil {
+						return err
+					}
+				}
 				if cmd.Flags().Changed("priority") {
 					p := api.Priority(priority)
 					item.Priority = &p
@@ -156,6 +163,7 @@ the .planaffe file is added unless --repo none says otherwise.`,
 	cmd.Flags().IntVar(&priority, "priority", 0, "0 none, 1 low, 2 medium, 3 high, 4 urgent")
 	cmd.Flags().BoolVar(&ready, "ready", false, "concrete enough to implement without asking first")
 	cmd.Flags().StringArrayVar(&labels, "label", nil, "a label; repeatable")
+	cmd.Flags().StringVar(&cycle, "cycle", "", "cycle ID to plan the new issue in")
 	cmd.Flags().StringVar(&epic, "epic", "", "the epic, e.g. PLAN-E3")
 	cmd.Flags().StringVar(&parent, "parent", "", "the parent issue, e.g. PLAN-42")
 	cmd.Flags().StringVar(&assignee, "assignee", "", "who it belongs to, by name")
@@ -183,6 +191,7 @@ func newIssueList(g *globals) *cobra.Command {
 	var (
 		statuses        []string
 		ready           bool
+		cycle           string
 		priorityMin     int
 		priorityMax     int
 		labels          []string
@@ -213,6 +222,12 @@ func newIssueList(g *globals) *cobra.Command {
 			params := &api.ListIssuesParams{
 				Project: optional(cfg.Project), Epic: optional(epic), Assignee: optional(assignee),
 				Claimed: optional(claimed), Author: optional(author), Q: optional(search), Sort: optional(sort), Order: optional(order), Cursor: optional(cursor),
+			}
+			if cycle != "" {
+				params.Cycle, err = cycleID(cycle)
+				if err != nil {
+					return err
+				}
 			}
 			if ready {
 				params.Ready = &ready
@@ -258,6 +273,7 @@ func newIssueList(g *globals) *cobra.Command {
 
 	cmd.Flags().StringArrayVar(&statuses, "status", nil, "backlog, todo, in_progress, review, done, canceled; repeatable")
 	cmd.Flags().BoolVar(&ready, "ready", false, "only flagged issues")
+	cmd.Flags().StringVar(&cycle, "cycle", "", "only issues in this cycle ID")
 	cmd.Flags().IntVar(&priorityMin, "priority-min", 0, "at least this priority")
 	cmd.Flags().IntVar(&priorityMax, "priority-max", 4, "at most this priority")
 	cmd.Flags().StringArrayVar(&labels, "label", nil, "only issues carrying this label; repeatable, all must match")

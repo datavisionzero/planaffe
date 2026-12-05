@@ -2819,6 +2819,13 @@
             }
           },
           {
+            "name": "cycle",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -3081,12 +3088,13 @@
         }
       }
     },
-    "/project-groups": {
+    "/workspaces": {
       "get": {
         "tags": [
-          "Project groups"
+          "Workspaces"
         ],
-        "operationId": "ListProjectGroups",
+        "summary": "List visible workspaces.",
+        "operationId": "ListWorkspaces",
         "responses": {
           "200": {
             "description": "OK",
@@ -3095,7 +3103,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/ProjectGroup"
+                    "$ref": "#/components/schemas/Workspace"
                   }
                 }
               }
@@ -3105,14 +3113,14 @@
       },
       "post": {
         "tags": [
-          "Project groups"
+          "Workspaces"
         ],
-        "operationId": "CreateProjectGroup",
+        "operationId": "CreateWorkspace",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveProjectGroupRequest"
+                "$ref": "#/components/schemas/SaveWorkspaceRequest"
               }
             }
           },
@@ -3124,7 +3132,122 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectGroup"
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/workspaces/{id}": {
+      "put": {
+        "tags": [
+          "Workspaces"
+        ],
+        "operationId": "ChangeWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Workspaces"
+        ],
+        "operationId": "DeleteWorkspace",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/project-groups": {
+      "get": {
+        "tags": [
+          "Workspaces"
+        ],
+        "summary": "List visible workspaces.",
+        "operationId": "ListProjectGroups",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Workspace"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Workspaces"
+        ],
+        "operationId": "CreateProjectGroup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWorkspaceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             }
@@ -3135,7 +3258,7 @@
     "/project-groups/{id}": {
       "put": {
         "tags": [
-          "Project groups"
+          "Workspaces"
         ],
         "operationId": "ChangeProjectGroup",
         "parameters": [
@@ -3153,7 +3276,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SaveProjectGroupRequest"
+                "$ref": "#/components/schemas/SaveWorkspaceRequest"
               }
             }
           },
@@ -3165,7 +3288,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProjectGroup"
+                  "$ref": "#/components/schemas/Workspace"
                 }
               }
             }
@@ -3174,7 +3297,7 @@
       },
       "delete": {
         "tags": [
-          "Project groups"
+          "Workspaces"
         ],
         "operationId": "DeleteProjectGroup",
         "parameters": [
@@ -3660,6 +3783,14 @@
             "in": "query",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "cycle",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           },
           {
@@ -4272,6 +4403,16 @@
               }
             }
           },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Forbidden",
             "content": {
@@ -4353,6 +4494,16 @@
               }
             }
           },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -4430,6 +4581,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -4525,6 +4686,16 @@
               }
             }
           },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -4602,6 +4773,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Issue"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -5476,6 +5657,361 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/me/inbox": {
+      "get": {
+        "tags": [
+          "planaffe"
+        ],
+        "summary": "Personal assignments and questions across accessible projects.",
+        "operationId": "ListInbox",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workspace",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/inbox/{id}/read": {
+      "put": {
+        "tags": [
+          "planaffe"
+        ],
+        "summary": "Mark one entry in the caller's inbox as read.",
+        "operationId": "ReadInboxEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{key}/cycles": {
+      "get": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "ListCycles",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Cycle"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "CreateCycle",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cycle"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{key}/cycles/{id}": {
+      "get": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "ReadCycle",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{key}/cycles/assign": {
+      "post": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "AssignCycle",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignCycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/projects/{key}/cycles/{id}/start": {
+      "post": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "StartCycle",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/projects/{key}/cycles/{id}/finish": {
+      "post": {
+        "tags": [
+          "planaffe"
+        ],
+        "operationId": "FinishCycle",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishCycleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -7875,6 +8411,28 @@
           }
         }
       },
+      "AssignCycleRequest": {
+        "required": [
+          "cycle",
+          "issues"
+        ],
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "BlockerLink": {
         "required": [
           "key",
@@ -8165,13 +8723,6 @@
         }
       },
       "ChangeProjectRequest": {
-        "required": [
-          "name",
-          "triage_required",
-          "review_required",
-          "instructions",
-          "group_id"
-        ],
         "type": "object",
         "properties": {
           "name": {
@@ -8199,6 +8750,13 @@
             ]
           },
           "group_id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "workspace_id": {
             "type": [
               "null",
               "string"
@@ -8391,6 +8949,27 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "CreateCycleRequest": {
+        "required": [
+          "name",
+          "start_date",
+          "end_date"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
           }
         }
       },
@@ -8654,6 +9233,136 @@
             "items": {
               "$ref": "#/components/schemas/Issue"
             }
+          }
+        }
+      },
+      "Cycle": {
+        "required": [
+          "id",
+          "name",
+          "start_date",
+          "end_date",
+          "status",
+          "end_date_reached",
+          "started_by",
+          "started_at",
+          "finished_by",
+          "finished_at"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "start_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "end_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          },
+          "end_date_reached": {
+            "type": "boolean"
+          },
+          "started_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdentityRef"
+              }
+            ]
+          },
+          "started_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "finished_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdentityRef"
+              }
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CycleDetail": {
+        "required": [
+          "cycle",
+          "issues",
+          "done",
+          "canceled",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "cycle": {
+            "$ref": "#/components/schemas/Cycle"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CycleIssue"
+            }
+          },
+          "done": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "canceled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CycleIssue": {
+        "required": [
+          "key",
+          "title",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueStatus"
           }
         }
       },
@@ -8957,6 +9666,39 @@
           }
         }
       },
+      "FinishCycleRequest": {
+        "required": [
+          "successor",
+          "start_successor",
+          "carry",
+          "unplan"
+        ],
+        "type": "object",
+        "properties": {
+          "successor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "start_successor": {
+            "type": "boolean"
+          },
+          "carry": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unplan": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "HistoryEntry": {
         "required": [
           "id",
@@ -9017,6 +9759,93 @@
           },
           "name": {
             "type": "string"
+          }
+        }
+      },
+      "InboxItem": {
+        "required": [
+          "id",
+          "project",
+          "project_name",
+          "issue_number",
+          "title",
+          "question_id",
+          "question",
+          "answered",
+          "created_at",
+          "read"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project": {
+            "type": "string"
+          },
+          "project_name": {
+            "type": "string"
+          },
+          "issue_number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "question_id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "answered": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InboxPage": {
+        "required": [
+          "items",
+          "total",
+          "has_more",
+          "next_cursor"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9211,6 +10040,13 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "cycle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9729,6 +10565,13 @@
                 "$ref": "#/components/schemas/IssueStatus"
               }
             ]
+          },
+          "cycle": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -9751,6 +10594,12 @@
           },
           "reasons": {
             "$ref": "#/components/schemas/Reasons"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9778,6 +10627,12 @@
           },
           "reasons": {
             "$ref": "#/components/schemas/Reasons"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -9832,6 +10687,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "cycle": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -10155,6 +11016,13 @@
             "type": "string",
             "format": "date-time"
           },
+          "workspace_id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
           "group_id": {
             "type": [
               "null",
@@ -10194,29 +11062,6 @@
             }
           },
           "instructions": {
-            "type": [
-              "null",
-              "string"
-            ]
-          }
-        }
-      },
-      "ProjectGroup": {
-        "required": [
-          "id",
-          "name",
-          "description"
-        ],
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
             "type": [
               "null",
               "string"
@@ -10307,6 +11152,13 @@
           },
           "work": {
             "$ref": "#/components/schemas/StandingWork"
+          },
+          "workspace_id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "group_id": {
             "type": [
@@ -10659,7 +11511,7 @@
           }
         }
       },
-      "SaveProjectGroupRequest": {
+      "SaveWorkspaceRequest": {
         "required": [
           "name",
           "description"
@@ -11006,6 +11858,29 @@
             "type": "boolean"
           }
         }
+      },
+      "Workspace": {
+        "required": [
+          "id",
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
       }
     }
   },
@@ -11014,7 +11889,7 @@
       "name": "planaffe"
     },
     {
-      "name": "Project groups"
+      "name": "Workspaces"
     }
   ]
 }

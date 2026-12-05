@@ -4,6 +4,7 @@ import { api, codeOf, describe, type Issue, type Problem, type Schemas } from "@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LabelPicker } from "@/components/ui/label-picker";
+import { CyclePicker } from "@/cycles/CyclePicker";
 import { useEpics } from "@/epics/useEpics";
 import { useLabels } from "@/projects/useLabels";
 import { MarkdownField } from "@/shared/MarkdownField";
@@ -31,11 +32,16 @@ export function NewIssueView() {
   async function save(draft: IssueDraft, completed: () => void) {
     setSaving(true); setRefused(undefined);
     try {
-      const item: NewIssue = { ref: null, title: draft.title, description: draft.description, priority: draft.priority, ready: draft.ready, labels: draft.labels, epic: blank(draft.epic), parent: blank(draft.parent), assignee: blank(draft.assignee), blocked_by: draft.blockedBy, blocks: [], status: draft.status };
+      const item: NewIssue = { ref: null, title: draft.title, description: draft.description, priority: draft.priority, ready: draft.ready, labels: draft.labels, epic: blank(draft.epic), parent: blank(draft.parent), assignee: blank(draft.assignee), blocked_by: draft.blockedBy, blocks: [], cycle: draft.cycle || null, status: draft.status };
       const { data, error: problem, response } = await api.POST("/issues", { body: { project: project!, issues: [item] } });
       if (!data) { setRefused(refusal(problem, response.status)); return; }
       completed();
-      void navigate(keyPath(data.items[0].key), { replace: true });
+      const board = location.state?.fromBoard;
+      if (typeof board === "string" && board.startsWith(`/${project}/issues?`)) {
+        void navigate(board, { replace: true });
+      } else {
+        void navigate(keyPath(data.items[0].key), { replace: true });
+      }
     } catch { setRefused({ fields: {} , why: "The instance did not answer." }); } finally { setSaving(false); }
   }
 
@@ -128,7 +134,7 @@ function parkable(issue: Issue | undefined): boolean {
   return issue === undefined || ((issue.status === "todo" || issue.status === "backlog") && issue.claim === null);
 }
 
-type IssueDraft = { title: string; description: string; priority: number; ready: boolean; labels: string[]; epic: string; parent: string; assignee: string; blockedBy: string[]; status: "backlog" | "todo" };
+type IssueDraft = { title: string; description: string; priority: number; ready: boolean; labels: string[]; cycle: string; epic: string; parent: string; assignee: string; blockedBy: string[]; status: "backlog" | "todo" };
 
 /**
  * A refused save, taken apart: what belongs at a field, and what is left for
@@ -162,11 +168,17 @@ function refusal(problem: Problem | undefined, status: number): Refusal {
 
 /** The form as it starts out, and what "changed" is measured against. */
 function startingDraft(initial: Issue | undefined, epic: string | undefined): IssueDraft {
-  return { title: initial?.title ?? "", description: initial?.description ?? "", priority: initial?.priority ?? 2, ready: initial?.ready ?? false, labels: initial?.labels.map((x) => x.name) ?? [], epic: initial?.epic?.key ?? epic ?? "", parent: initial?.parent?.key ?? "", assignee: initial?.assignee?.name ?? "", blockedBy: initial?.blocked_by.flatMap((x) => x.key ?? []) ?? [], status: initial?.status === "backlog" ? "backlog" : "todo" };
+  return { title: initial?.title ?? "", description: initial?.description ?? "", priority: initial?.priority ?? 2, ready: initial?.ready ?? false, labels: initial?.labels.map((x) => x.name) ?? [], cycle: initial?.cycle ?? "", epic: initial?.epic?.key ?? epic ?? "", parent: initial?.parent?.key ?? "", assignee: initial?.assignee?.name ?? "", blockedBy: initial?.blocked_by.flatMap((x) => x.key ?? []) ?? [], status: initial?.status === "backlog" ? "backlog" : "todo" };
 }
 
 function IssueForm({ initial, epic, submit, saving, refused, notice, external, onSubmit, onCancel }: { initial?: Issue; epic?: string; submit: string; saving: boolean; refused?: Refusal; notice?: ReactNode; external?: Issue; onSubmit: (draft: IssueDraft, completed: () => void) => void; onCancel: () => void }) {
-  const [start] = useState(() => startingDraft(initial, epic));
+  const [search] = useSearchParams();
+  const [start] = useState(() => {
+    const draft = startingDraft(initial, epic);
+    if (!initial && search.get("status") === "backlog") draft.status = "backlog";
+    if (!initial) draft.cycle = search.get("cycle") ?? "";
+    return draft;
+  });
   const { project } = useParams();
   const { value: draft, setValue: setDraft, clear, recovery } = useDraft<IssueDraft>(initial ? `issue:${initial.key}:edit` : `issue:${project}:new:${epic ?? ""}`, start, initial?.updated_at ?? null);
   const { leave, permit, dialog } = useAbandon(JSON.stringify(draft) !== JSON.stringify(start), onCancel, clear);
@@ -198,6 +210,7 @@ function IssueForm({ initial, epic, submit, saving, refused, notice, external, o
     </div>
     <div className="grid content-start gap-4">
     <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1"><Select label="Priority" value={draft.priority} onChange={(value) => set("priority", Number(value))}>{[0,1,2,3,4].map((x) => <option key={x} value={x}>{priorityLabel(x)}</option>)}</Select>{parkable(initial) ? <Select label="Status" value={draft.status} onChange={(value) => set("status", value as "backlog" | "todo")}><option value="todo">Todo</option><option value="backlog">Backlog</option></Select> : <Select label="Status" hint="Changed through the issue's own actions" value={initial!.status} disabled onChange={() => undefined}><option value={initial!.status}>{statusLabel(initial!.status)}</option></Select>}<label className="flex items-end gap-2 pb-2 text-sm"><input id={readyId} type="checkbox" checked={draft.ready} onChange={(e) => set("ready", e.target.checked)} /> Ready</label></div>
+    {!initial && <CyclePicker project={project} value={draft.cycle ?? ""} onChange={value => set("cycle", value)} />}
     <LabelPicker label="Labels" labels={labels} value={draft.labels} onChange={(names) => set("labels", names)} onCreate={create} error={at.labels} />
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1"><EpicPicker epics={epics} value={draft.epic} onChange={(key) => set("epic", key)} error={at.epic} /><IssuePicker label="Parent issue" project={project} exclude={initial ? [initial.key] : []} value={draft.parent === "" ? [] : [draft.parent]} onChange={(keys) => set("parent", keys[0] ?? "")} error={at.parent} /><AssigneePicker project={project} value={draft.assignee} onChange={(name) => set("assignee", name)} error={at.assignee} />{!initial && <IssuePicker label="Blocked by" project={project} multiple value={draft.blockedBy} onChange={(keys) => set("blockedBy", keys)} error={at.blocked_by} />}</div>
     {reopens && <p role="status" className="text-sm text-brand">{reopens}</p>}

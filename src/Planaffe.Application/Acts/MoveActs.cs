@@ -59,7 +59,7 @@ public sealed class MoveIssue(
     InstanceSettings settings,
     TimeProvider clock)
 {
-    public Task<IssueShape> CloseAsync(string key, CloseRequest request, CancellationToken cancellationToken)
+    public Task<IssueShape> CloseAsync(string key, CloseRequest request, CancellationToken cancellationToken, DateTimeOffset? expected = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         var target = request.Status ?? throw Refusal.Validation("status", "A close is done or canceled.");
@@ -80,10 +80,10 @@ public sealed class MoveIssue(
             }
 
             History(issue, from, landed, holder, hadResult, caller, now);
-        }, cancellationToken);
+        }, expected, cancellationToken);
     }
 
-    public Task<IssueShape> ReviewAsync(string key, ReviewRequest request, CancellationToken cancellationToken) =>
+    public Task<IssueShape> ReviewAsync(string key, ReviewRequest request, CancellationToken cancellationToken, DateTimeOffset? expected = null) =>
         OnAsync(key, (issue, row, caller, now) =>
         {
             var hadResult = issue.Result;
@@ -93,13 +93,13 @@ public sealed class MoveIssue(
 
             History(issue, from, IssueStatus.Review, holder, hadResult, caller, now);
             return Task.CompletedTask;
-        }, cancellationToken);
+        }, expected, cancellationToken);
 
     /// <remarks>
     /// The comment is written first, and expected on the way back from
     /// <c>review</c> — pointed out by the CLI when missing, never refused.
     /// </remarks>
-    public Task<IssueShape> ReopenAsync(string key, ReopenRequest request, CancellationToken cancellationToken) =>
+    public Task<IssueShape> ReopenAsync(string key, ReopenRequest request, CancellationToken cancellationToken, DateTimeOffset? expected = null) =>
         OnAsync(key, async (issue, row, caller, now) =>
         {
             var from = issue.Status;
@@ -112,7 +112,7 @@ public sealed class MoveIssue(
             }
 
             history.Add(HistoryEntry.OnIssue(issue.Id, caller.Id, now, HistoryField.Status, from.Name(), IssueStatus.Todo.Name()));
-        }, cancellationToken);
+        }, expected, cancellationToken);
 
     private void History(Issue issue, IssueStatus from, IssueStatus to, Guid? holder, string? hadResult, Caller caller, DateTimeOffset now)
     {
@@ -136,6 +136,7 @@ public sealed class MoveIssue(
     private async Task<IssueShape> OnAsync(
         string key,
         Func<Issue, IssueRow, Caller, DateTimeOffset, Task> move,
+        DateTimeOffset? expected,
         CancellationToken cancellationToken)
     {
         var caller = callerIdentity.Caller;
@@ -149,6 +150,7 @@ public sealed class MoveIssue(
                 var issue = await issues.LoadForWriteAsync(row.Id, cancellationToken)
                     ?? throw new Refusal(RefusalCode.NotFound, $"No issue {key}.");
 
+                await assembler.RequireVersionAsync(issue, row, expected, cancellationToken);
                 await move(issue, row, caller, clock.GetUtcNow());
                 await issues.SaveAsync(cancellationToken);
                 return true;

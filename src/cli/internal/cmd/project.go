@@ -215,15 +215,15 @@ func newProjectEdit(g *globals) *cobra.Command {
 			if instructions != nil {
 				changes["instructions"] = *instructions
 			}
-			if cmd.Flags().Changed("group") {
+			if cmd.Flags().Changed("workspace") || cmd.Flags().Changed("group") {
 				if group == "" {
-					changes["group_id"] = nil
+					changes["workspace_id"] = nil
 				} else {
 					id, err := uuid.Parse(group)
 					if err != nil {
-						return &config.UsageError{Message: "--group is a group UUID, or an empty string for Ungrouped."}
+						return &config.UsageError{Message: "Specify a workspace UUID or an empty string."}
 					}
-					changes["group_id"] = id
+					changes["workspace_id"] = id
 				}
 			}
 			if len(changes) == 0 {
@@ -237,7 +237,9 @@ func newProjectEdit(g *globals) *cobra.Command {
 			return printProject(g, cmd, *resp.JSON200)
 		},
 	}
-	cmd.Flags().StringVar(&group, "group", "", "project group UUID; an empty string removes the group (administrators only)")
+	cmd.Flags().StringVar(&group, "workspace", "", "workspace UUID; an empty string removes the assignment (administrators only)")
+	cmd.Flags().StringVar(&group, "group", "", "alias for --workspace")
+	cmd.MarkFlagsMutuallyExclusive("workspace", "group")
 	cmd.Flags().StringVar(&name, "name", "", "the new name")
 	cmd.Flags().StringVar(&triage, "triage-required", "", "true or false")
 	cmd.Flags().StringVar(&review, "review-required", "", "true or false")

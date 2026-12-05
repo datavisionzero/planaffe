@@ -3,9 +3,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Planaffe.Domain.Projects;
 namespace Planaffe.Infrastructure.Persistence.Configurations;
 
-public sealed class ProjectGroupConfiguration : IEntityTypeConfiguration<ProjectGroup>
+public sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
 {
-    public void Configure(EntityTypeBuilder<ProjectGroup> builder)
+    public void Configure(EntityTypeBuilder<Workspace> builder)
     {
         builder.ToTable("project_group");
         builder.HasKey(g => g.Id);

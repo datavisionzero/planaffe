@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useProjectGroups } from "./useProjectGroups";
-import { GroupManager } from "./GroupManager";
+import { useWorkspaces } from "./useWorkspaces";
+import { WorkspaceManager } from "./WorkspaceManager";
 import { useSession } from "@/session/useSession";
 import { PageHeader } from "@/shared/PageHeader";
 import { cn } from "@/lib/utils";
@@ -21,13 +21,13 @@ import { useOverview } from "./useOverview";
  */
 export function OverviewView() {
   const { overview, reload } = useOverview();
-  const { groups, failed, reload: reloadGroups } = useProjectGroups();
+  const { workspaces, failed, reload: reloadWorkspaces } = useWorkspaces();
   const { me } = useSession();
   const [params, setParams] = useSearchParams();
-  const filter = params.get("group") ?? "all";
-  const sections = overview.at === "known" ? [...new Set(overview.projects.map(p => p.group_id ?? "ungrouped"))].map(id => ({
-    id, name: groups.find(g => g.id === id)?.name ?? (id === "ungrouped" ? "Ungrouped" : "Project group"),
-    projects: overview.projects.filter(p => (p.group_id ?? "ungrouped") === id),
+  const filter = params.get("workspace") ?? params.get("group") ?? "all";
+  const sections = overview.at === "known" ? [...new Set(overview.projects.map(p => p.workspace_id ?? "ungrouped"))].map(id => ({
+    id, name: workspaces.find(g => g.id === id)?.name ?? (id === "ungrouped" ? "No workspace" : "Workspace"),
+    projects: overview.projects.filter(p => (p.workspace_id ?? "ungrouped") === id),
   })).filter(g => filter === "all" || filter === g.id) : [];
   const tiles = useRef(new Map<string, HTMLElement>());
   const seen = useRef(new Map<string, Standing>());
@@ -77,13 +77,13 @@ export function OverviewView() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <label className="flex items-center gap-2 text-sm">Show group
-          <select name="group" aria-label="Show group" value={filter} className="rounded-md border bg-background px-3 py-2" onChange={e => { const next = new URLSearchParams(params); if (e.target.value === "all") next.delete("group"); else next.set("group", e.target.value); setParams(next); }}>
-            <option value="all">All projects</option>{groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="ungrouped">Ungrouped</option>
+        <label className="flex items-center gap-2 text-sm">Show workspace
+          <select name="workspace" aria-label="Show workspace" value={filter} className="rounded-md border bg-background px-3 py-2" onChange={e => { const next = new URLSearchParams(params); next.delete("group"); if (e.target.value === "all") next.delete("workspace"); else next.set("workspace", e.target.value); setParams(next); }}>
+            <option value="all">All projects</option>{workspaces.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}<option value="ungrouped">No workspace</option>
           </select>
         </label>
-        {me.administrator && <GroupManager groups={groups} reload={async () => { await reloadGroups(); reload(); }} />}
-        {failed && <p role="alert" className="text-sm text-destructive">Groups could not be loaded. <button className="underline" onClick={() => void reloadGroups()}>Retry groups</button></p>}
+        {me.administrator && <WorkspaceManager workspaces={workspaces} reload={async () => { await reloadWorkspaces(); reload(); }} />}
+        {failed && <p role="alert" className="text-sm text-destructive">Workspaces could not be loaded. <button className="underline" onClick={() => void reloadWorkspaces()}>Retry workspaces</button></p>}
       </div>
       {overview.at === "asking" && (
         <p role="status" aria-busy className="p-4 text-sm text-muted-foreground">Looking at your projects…</p>
@@ -127,7 +127,7 @@ export function OverviewView() {
               </summary>
               <ul className="grid gap-3 px-3 pb-3 sm:grid-cols-2 xl:grid-cols-3">{section.projects.map(project => <Tile key={project.key} project={project} now={overview.read} held={element => { if (element === null) tiles.current.delete(project.key); else tiles.current.set(project.key, element); }} />)}</ul>
             </details>)}
-            {sections.length === 0 && <p className="p-6 text-center text-muted-foreground">No projects in this group yet. Assign a group in project settings.</p>}
+            {sections.length === 0 && <p className="p-6 text-center text-muted-foreground">No projects in this workspace yet. Assign a workspace in project settings.</p>}
           </div>
         </div>
       )}

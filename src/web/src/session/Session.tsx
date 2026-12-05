@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Me } from "@/api/client";
+import { useWorkspaceState, WorkspaceContext } from "@/projects/useWorkspaces";
 import { SessionContext } from "./context";
 
 /**
@@ -14,5 +15,6 @@ export type Session = {
 
 
 export function SessionProvider({ value, children }: { value: Session; children: ReactNode }) {
-  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+  const workspaces = useWorkspaceState();
+  return <SessionContext.Provider value={value}><WorkspaceContext.Provider value={workspaces}>{children}</WorkspaceContext.Provider></SessionContext.Provider>;
 }

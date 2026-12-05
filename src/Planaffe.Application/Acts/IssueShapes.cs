@@ -113,7 +113,8 @@ public sealed record IssueShape(
     WorkabilityShape Workability,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? ClosedAt);
+    DateTimeOffset? ClosedAt,
+    Guid? Cycle = null);
 
 /// <summary>A page of slim issues (<c>docs/api.md</c>, Pagination).</summary>
 public sealed record IssuePage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, string? NextCursor);

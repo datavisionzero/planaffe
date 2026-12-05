@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { api, describe, type IssueSummary, type Schemas } from "@/api/client";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +10,9 @@ import { Input } from "@/components/ui/input";
 import { LabelPicker, type PickableLabel } from "@/components/ui/label-picker";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CyclePicker } from "@/cycles/CyclePicker";
+import { assignCycle, useCycles } from "@/cycles/useCycles";
+import { useAct } from "@/shared/act";
 import { useEpics } from "@/epics/useEpics";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
@@ -24,22 +27,26 @@ import { PriorityMark } from "./priority";
 import { priorityLabel } from "./priorityLabel";
 import { StatusDot } from "./status";
 import { statusLabel } from "./statusLabel";
+import { issueLayout, newBoardIssuePath, rememberIssueLayout } from "./issueLayout";
+import { useSession } from "@/session/useSession";
+
+const IssueBoard = lazy(() => import("./IssueBoard"));
 
 type PageState =
   | { at: "asking"; items: IssueSummary[]; total?: number }
   | { at: "failed"; items: IssueSummary[]; total?: number; why: string }
   | { at: "known"; items: IssueSummary[]; total: number; nextCursor: string | null };
 
-type ListQuery = {
+export type ListQuery = {
   project?: string; status?: string[]; ready?: boolean; priority_min?: number; priority_max?: number;
-  label?: string[]; epic?: string; assignee?: string; claimed?: string; author?: string;
+  label?: string[]; cycle?: string; epic?: string; assignee?: string; claimed?: string; author?: string;
   blocked?: boolean; has_open_question?: boolean; q?: string; deleted?: boolean; sort?: string; order?: string;
 };
 
 const pageSize = 50;
 /** How long typing in the search waits before the address follows, as the palette does. */
 const searchDelay = 150;
-const filterNames = new Set(["q", "status", "ready", "priority", "label", "epic", "assignee", "claimed", "author", "blocked", "has_open_question", "deleted"]);
+const filterNames = new Set(["q", "status", "ready", "priority", "label", "cycle", "epic", "assignee", "claimed", "author", "blocked", "has_open_question", "deleted"]);
 
 /** The shared, cursor-paginated issue list described by cut three. */
 export function IssueListView({ view }: { view: View }) {
@@ -47,7 +54,21 @@ export function IssueListView({ view }: { view: View }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
+  const { me } = useSession();
+  const layout = view.id === "all" ? issueLayout(me.id, project, search) : "list";
+  const board = layout === "board";
+  // Keep the address of a remembered board shareable with a first-time visitor.
+  useEffect(() => {
+    if (board && !search.has("layout")) {
+      const explicit = new URLSearchParams(search);
+      explicit.set("layout", "board");
+      setSearch(explicit, { replace: true });
+    }
+  }, [board, search, setSearch]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [marked, setMarked] = useState<{ list: string; keys: string[] }>();
+  const [destination, setDestination] = useState("");
+  const assignment = useAct();
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [selectionNotice, setSelectionNotice] = useState("");
   const searchId = useId();
@@ -62,6 +83,8 @@ export function IssueListView({ view }: { view: View }) {
   const { issuesPulse } = useAttention();
   const query = useMemo(() => readQuery(project, search, view), [project, search, view]);
   const fingerprint = JSON.stringify(query);
+  const selected = marked?.list === fingerprint ? marked.keys : [];
+  const { cycles } = useCycles(project);
   const [loaded, setLoaded] = useState<{ of: string; project: string | undefined; page: PageState } | null>(null);
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
@@ -122,10 +145,11 @@ export function IssueListView({ view }: { view: View }) {
   }, [fingerprint, project, query, restore]);
 
   useEffect(() => {
+    if (board) return;
     const stop = new AbortController();
     void requestPage(undefined, stop.signal);
     return () => stop.abort();
-  }, [issuesPulse, requestPage]);
+  }, [board, issuesPulse, requestPage]);
   // `sort=epic` makes the epic the first sort key, so a group is one unbroken
   // run of the list and stays one across page boundaries (`docs/api.md`). The
   // heads are rows of the same virtual window, of a height of their own.
@@ -162,8 +186,8 @@ export function IssueListView({ view }: { view: View }) {
 
   useEffect(() => {
     const last = virtualItems.at(-1)?.index;
-    if (last !== undefined && last >= rows.length - 8 && page.at === "known" && page.nextCursor !== null) void requestPage(page.nextCursor);
-  }, [page, requestPage, rows.length, virtualItems]);
+    if (!board && last !== undefined && last >= rows.length - 8 && page.at === "known" && page.nextCursor !== null) void requestPage(page.nextCursor);
+  }, [board, page, requestPage, rows.length, virtualItems]);
 
   // Once, when the first answer is in and the rows it restores exist: before
   // that there is neither a scroll container nor anything to scroll past.
@@ -210,7 +234,7 @@ export function IssueListView({ view }: { view: View }) {
     function onKeyDown(event: KeyboardEvent) {
       const editing = typing(event);
       if (is("list:search", event) && !editing && !overlaid(event)) { event.preventDefault(); document.querySelector<HTMLInputElement>("[data-issue-search]")?.focus(); }
-      else if (!editing && !overlaid(event) && (is("list:next", event) || is("list:previous", event))) {
+      else if (!board && !editing && !overlaid(event) && (is("list:next", event) || is("list:previous", event))) {
         event.preventDefault();
         if (page.items.length === 0) return;
         // From outside the list the first press lands on the active row rather
@@ -224,13 +248,13 @@ export function IssueListView({ view }: { view: View }) {
       // a button or a chip it is that control — and a second jump from here
       // would add a history entry to the wrong issue. The list opens the active
       // row only where the focus is on nothing that answers Enter itself.
-      } else if (!editing && is("list:open", event) && !answersEnter(event.target) && page.items[active]) void navigate(keyPath(page.items[active].key));
+      } else if (!board && !editing && is("list:open", event) && !answersEnter(event.target) && page.items[active]) void navigate(keyPath(page.items[active].key));
       // `c` is the frame's, not this list's: it creates in the project from
       // every screen of it.
       else if (is("list:close", event) && filtersOpen) { setFiltersOpen(false); filtersButton.current?.focus(); }
     }
     window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown);
-  }, [active, filtersOpen, navigate, page.items, project, rows, virtualizer]);
+  }, [active, board, filtersOpen, navigate, page.items, project, rows, virtualizer]);
 
   // The search field holds what is typed, and the address follows once the
   // typing pauses — every key in the address was a new query and a new entry
@@ -291,15 +315,30 @@ export function IssueListView({ view }: { view: View }) {
   }
 
   return <div className="flex min-h-0 flex-1 flex-col">
-    <PageHeader title={view.label} meta={page.total === undefined ? "…" : `${page.total} ${page.total === 1 ? "issue" : "issues"}`}>
+    <PageHeader title={view.label} meta={board ? undefined : page.total === undefined ? "…" : `${page.total} ${page.total === 1 ? "issue" : "issues"}`}>
       <Button ref={filtersButton} variant={filtersOpen || explicit ? "secondary" : "outline"} size="sm" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen}><SlidersHorizontalIcon /> Filters</Button>
       {/* The `c` of the frame, as a control: a key nobody has met yet is not
           an entry point, and the epic list has said it with a button all
           along. */}
-      <Button size="sm" render={<Link to={`/${project}/issues/new`} />}>New issue</Button>
+      <Button size="sm" render={<Link to={board ? newBoardIssuePath(project!, search) : `/${project}/issues/new`} state={board ? { fromBoard: location.pathname + location.search } : undefined} />}>New issue</Button>
     </PageHeader>
+    {!board && selected.length > 0 && <div className="flex flex-wrap items-end gap-3 border-b p-3 text-sm">
+      <span>{selected.length} selected</span><CyclePicker project={project} value={destination} onChange={setDestination} />
+      <Button size="sm" disabled={assignment.busy} onClick={() => void assignment.run(async () => {
+        await assignCycle(project!, selected, destination);
+        setMarked(undefined);
+        setSelectionNotice(`Cycle updated for ${selected.length} selected issues.`);
+        await requestPage();
+      })}>Assign cycle</Button>
+      <Button size="sm" variant="ghost" disabled={assignment.busy} onClick={() => setMarked(undefined)}>Clear selection</Button>
+      {assignment.error && <p role="alert">{assignment.error}</p>}
+    </div>}
     {selectionNotice && <p role="status" className="border-b px-4 py-2 text-xs text-muted-foreground">{selectionNotice}</p>}
     <div className="flex flex-wrap items-center gap-2 border-b p-2">
+      {view.id === "all" && <div role="group" aria-label="Issue layout" className="flex rounded-lg border p-0.5">
+        {(["list", "board"] as const).map((choice) => <Button key={choice} size="xs" variant={layout === choice ? "secondary" : "ghost"} aria-pressed={layout === choice}
+          onClick={() => { rememberIssueLayout(me.id, project, choice); change("layout", choice); }}>{choice === "board" ? "Board" : "List"}</Button>)}
+      </div>}
       <div className="relative min-w-48 flex-1 sm:max-w-sm"><SearchIcon className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" /><Input id={searchId} data-issue-search aria-label="Search issues" placeholder="Search issues…" value={typed} onChange={(event) => setTyped(event.target.value)} className="pl-8" /></div>
       <select id={sortId} aria-label="Sort issues" value={search.get("sort") ?? "updated"} onChange={(event) => change("sort", event.target.value === "updated" ? undefined : event.target.value)} className="h-8 rounded-lg border bg-background px-2 text-sm"><option value="updated">Recently updated</option><option value="created">Recently created</option><option value="priority">Priority</option><option value="epic">Epic</option></select>
       <Button variant="ghost" size="sm" onClick={() => change("order", (search.get("order") ?? "desc") === "desc" ? "asc" : undefined)} aria-label="Reverse sort order">{(search.get("order") ?? "desc") === "desc" ? "Descending" : "Ascending"}</Button>
@@ -307,7 +346,7 @@ export function IssueListView({ view }: { view: View }) {
     {(explicit || defaults.length > 0) && <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs" aria-label="Active filters">
       {defaults.length > 0 && <span className="text-muted-foreground">View defaults: {defaults.join(" · ")}</span>}
       {explicitFilters.map(([name, value], index) => {
-        const label = filterLabel(name, value, epics);
+        const label = name === "cycle" ? `Cycle: ${cycles.find(c => c.id === value)?.name ?? value}` : filterLabel(name, value, epics);
         return <button key={`${name}:${value}:${index}`} type="button" className="inline-flex min-h-8 items-center gap-1 rounded-full border bg-secondary px-2.5 text-secondary-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`Remove ${label}`} onClick={() => removeExplicit(index)}>{label}<XIcon aria-hidden className="size-3" /></button>;
       })}
     </div>}
@@ -324,6 +363,7 @@ export function IssueListView({ view }: { view: View }) {
         <FilterBar project={project} search={search} change={change} changeAll={changeAll} labels={labels} epics={epics} clear={clearExplicit} className="border-b-0 bg-transparent px-4 pt-0" />
       </SheetContent>
     </Sheet>}
+    {board ? <Suspense fallback={<Loading />}><IssueBoard key={fingerprint} query={query} /></Suspense> : <>
     {page.at === "asking" && !page.items.length && <Loading />}
     {page.at === "failed" && !page.items.length && <p className="p-4 text-sm text-destructive">{page.why}</p>}
     {page.at === "known" && !page.items.length && <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center"><p className="text-sm">{explicit ? "No issues match these filters." : defaults.length > 0 ? "No issues in this view." : "No issues yet."}</p><p className="text-xs text-muted-foreground">{view.hint}</p>{explicit && <Button variant="outline" size="sm" onClick={clearExplicit}>Clear added filters</Button>}</div>}
@@ -333,10 +373,13 @@ export function IssueListView({ view }: { view: View }) {
         const style = { transform: `translateY(${virtual.start}px)`, height: virtual.size };
         return row.index === -1
           ? <GroupHead key={`epic:${row.head ?? "none"}`} epic={row.head} epics={epics} style={style} />
-          : <IssueRow key={page.items[row.index].key} issue={page.items[row.index]} position={row.index + 1} of={page.total ?? -1} active={row.index === active} onActive={() => { setActiveKey(page.items[row.index].key); setSelectionNotice(""); }} style={style} />;
+          : <IssueRow checked={selected.includes(page.items[row.index].key)} onToggle={view.id === "all" && !query.deleted ? key => {
+            setMarked({ list: fingerprint, keys: selected.includes(key) ? selected.filter(value => value !== key) : [...selected, key] });
+          } : undefined} key={page.items[row.index].key} issue={page.items[row.index]} position={row.index + 1} of={page.total ?? -1} active={row.index === active} onActive={() => { setActiveKey(page.items[row.index].key); setSelectionNotice(""); }} style={style} />;
       })}</div>
       {page.at === "failed" && <p className="border-t p-3 text-center text-xs text-destructive">{page.why} <button className="underline" onClick={() => void requestPage()}>Try again</button></p>}
     </div>}
+    </>}
   </div>;
 }
 
@@ -355,6 +398,7 @@ function FilterBar({ project, search, change, changeAll, labels, epics, clear, c
     {/* What exists already is chosen, never typed — the filter's flavour of
         the three pickers the issue form uses (`docs/api.md`, Filters for the
         shared issue list). */}
+    <CyclePicker project={project} value={search.get("cycle") ?? ""} empty="Any" onChange={value => change("cycle", value)} />
     <EpicFilter epics={epics} value={search.get("epic") ?? ""} onChange={(key) => change("epic", key)} className={picker} />
     <AssigneeFilter project={project} value={search.get("assignee") ?? ""} onChange={(name) => change("assignee", name)} className={picker} />
     <AuthorFilter project={project} value={search.get("author") ?? ""} onChange={(name) => change("author", name)} className={picker} />
@@ -385,8 +429,8 @@ function Filter({ label, name, value, change, children }: { label: string; name:
  * row carries the list's one tab stop. Only a window of the rows exists at a
  * time, so each says where it stands in the whole.
  */
-function IssueRow({ issue, position, of, active, onActive, style }: { issue: IssueSummary; position: number; of: number; active: boolean; onActive: () => void; style: React.CSSProperties }) {
-  return <div role="listitem" aria-posinset={position} aria-setsize={of} data-issue-key={issue.key} className="absolute left-0 top-0 w-full border-b" style={style} onMouseMove={onActive}><Link to={keyPath(issue.key)} tabIndex={active ? 0 : -1} className={`grid h-full grid-cols-[auto_4.5rem_1fr_auto] items-center gap-x-2 px-3 hover:bg-accent focus-visible:bg-accent focus-visible:outline-hidden sm:grid-cols-[auto_5rem_minmax(8rem,1fr)_auto_auto_auto] ${active ? "bg-accent/70" : ""}`}><StatusDot status={issue.status} /><span className="font-mono text-xs text-muted-foreground">{issue.key}</span><span className="min-w-0 truncate"><span>{issue.title}</span>{issue.deleted_at != null && <span className="text-muted-foreground"> · deleted</span>}<span className="mt-0.5 block truncate text-xs text-muted-foreground sm:hidden">{[issue.epic, issue.claim?.holder.name ?? issue.labels.join(" · ")].filter(Boolean).join(" · ")}</span></span><span className="hidden items-center gap-1 md:flex">{issue.epic != null && <span className="font-mono text-xs text-muted-foreground">{issue.epic}</span>}{issue.labels.slice(0, 3).map((name) => <Badge key={name} variant="secondary" className="font-normal">{name}</Badge>)}</span><span className="hidden max-w-32 truncate text-xs text-muted-foreground sm:inline">{issue.claim?.holder.name ?? issue.assignee?.name}</span><span className="flex w-6 justify-end"><PriorityMark priority={issue.priority} /></span></Link></div>;
+function IssueRow({ issue, position, of, active, onActive, style, checked, onToggle }: { checked: boolean; onToggle?: (key: string) => void; issue: IssueSummary; position: number; of: number; active: boolean; onActive: () => void; style: React.CSSProperties }) {
+  return <div role="listitem" aria-posinset={position} aria-setsize={of} data-issue-key={issue.key} className="absolute left-0 top-0 flex w-full items-center border-b" style={style} onMouseMove={onActive}>{onToggle && <input type="checkbox" name="selected-issues" className="ml-3" checked={checked} aria-label={`Select ${issue.key}`} onChange={() => onToggle(issue.key)} />}<Link to={keyPath(issue.key)} tabIndex={active ? 0 : -1} className={`grid h-full min-w-0 flex-1 grid-cols-[auto_4.5rem_1fr_auto] items-center gap-x-2 px-3 hover:bg-accent focus-visible:bg-accent focus-visible:outline-hidden sm:grid-cols-[auto_5rem_minmax(8rem,1fr)_auto_auto_auto] ${active ? "bg-accent/70" : ""}`}><StatusDot status={issue.status} /><span className="font-mono text-xs text-muted-foreground">{issue.key}</span><span className="min-w-0 truncate"><span>{issue.title}</span>{issue.deleted_at != null && <span className="text-muted-foreground"> · deleted</span>}<span className="mt-0.5 block truncate text-xs text-muted-foreground sm:hidden">{[issue.epic, issue.claim?.holder.name ?? issue.labels.join(" · ")].filter(Boolean).join(" · ")}</span></span><span className="hidden items-center gap-1 md:flex">{issue.epic != null && <span className="font-mono text-xs text-muted-foreground">{issue.epic}</span>}{issue.labels.slice(0, 3).map((name) => <Badge key={name} variant="secondary" className="font-normal">{name}</Badge>)}</span><span className="hidden max-w-32 truncate text-xs text-muted-foreground sm:inline">{issue.claim?.holder.name ?? issue.assignee?.name}</span><span className="flex w-6 justify-end"><PriorityMark priority={issue.priority} /></span></Link></div>;
 }
 
 /**
@@ -456,5 +500,5 @@ function readQuery(project: string | undefined, search: URLSearchParams, view: V
   const bool = (name: string, fallback?: boolean) => search.has(name) ? search.get(name) === "true" : fallback;
   const number = (name: string) => search.has(name) ? Number(search.get(name)) : undefined;
   const priority = number("priority");
-  return { project, status: search.getAll("status").length ? search.getAll("status") : view.filter?.status, ready: bool("ready", view.filter?.ready), priority_min: priority, priority_max: priority, label: search.getAll("label").length ? search.getAll("label") : undefined, epic: search.get("epic") ?? undefined, assignee: search.get("assignee") ?? undefined, claimed: search.get("claimed") ?? view.filter?.claimed, author: search.get("author") ?? undefined, blocked: bool("blocked"), has_open_question: bool("has_open_question", view.filter?.has_open_question), q: search.get("q") ?? undefined, deleted: bool("deleted"), sort: search.get("sort") ?? undefined, order: search.get("order") ?? undefined };
+  return { project, status: search.getAll("status").length ? search.getAll("status") : view.filter?.status, ready: bool("ready", view.filter?.ready), priority_min: priority, priority_max: priority, label: search.getAll("label").length ? search.getAll("label") : undefined, cycle: search.get("cycle") ?? undefined, epic: search.get("epic") ?? undefined, assignee: search.get("assignee") ?? undefined, claimed: search.get("claimed") ?? view.filter?.claimed, author: search.get("author") ?? undefined, blocked: bool("blocked"), has_open_question: bool("has_open_question", view.filter?.has_open_question), q: search.get("q") ?? undefined, deleted: bool("deleted"), sort: search.get("sort") ?? undefined, order: search.get("order") ?? undefined };
 }

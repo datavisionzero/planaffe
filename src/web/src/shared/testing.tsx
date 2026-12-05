@@ -10,7 +10,8 @@ import { AttentionContext } from "@/shell/attention";
 
 /**
  * An instance to stand in front of the generated client: a route table of
- * `METHOD /path` to what it answers. Anything not listed answers 404 with a
+ * `METHOD /path` to what it answers. The sample project starts with no cycles.
+ * Other routes not listed answer 404 with a
  * problem document, the way the real one would. A route may answer with a
  * promise, for a test that holds one read back while another overtakes it.
  */
@@ -30,7 +31,8 @@ export function installInstance(routes: Record<string, Route>) {
 
     const url = new URL(request.url);
     const route = `${request.method} ${url.pathname}`;
-    const answer = routes[route];
+    // The sample project starts with optional planning periods empty.
+    const answer = routes[route] ?? (route === "GET /projects/PLAN/cycles" ? [] : undefined);
 
     if (answer === undefined) {
       return problem(404, `no route ${route}`);

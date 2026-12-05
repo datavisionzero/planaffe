@@ -1,6 +1,7 @@
 import {
   BookOpenIcon,
   CircleDotIcon,
+  CalendarRangeIcon,
   HandIcon,
   LayersIcon,
   ListIcon,
@@ -79,6 +80,10 @@ export const views: View[] = [
     icon: BookOpenIcon,
     group: "structure",
     hint: "What belongs together, with progress.",
+  },
+  {
+    id: "cycles", label: "Cycles", path: "cycles", icon: CalendarRangeIcon,
+    group: "structure", hint: "Plan issues for a period and review what finished.",
   },
   {
     id: "releases",

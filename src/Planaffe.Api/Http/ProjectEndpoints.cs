@@ -15,7 +15,7 @@ public sealed record CreateProjectRequest(string? Key, string? Name, bool? Triag
 /// the contract's; the act takes <see cref="ProjectChanges"/>, which tells
 /// absent from null.
 /// </summary>
-public sealed record ChangeProjectRequest(string? Name, bool? TriageRequired, bool? ReviewRequired, string? Instructions, Guid? GroupId);
+public sealed record ChangeProjectRequest(string? Name = null, bool? TriageRequired = null, bool? ReviewRequired = null, string? Instructions = null, Guid? GroupId = null, Guid? WorkspaceId = null);
 
 /// <summary>Projects (<c>docs/api.md</c>): read by anyone, changed by a user, deleted by an administrator.</summary>
 public static class ProjectEndpoints
@@ -125,8 +125,8 @@ public static class ProjectEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         // The question at the centre of the product (VISION 10): the list, and the act.
-        door.MapGet("/{key}/next", (string key, HttpRequest http, bool? ready, string? epic, string? repo, int? limit, Next next, CancellationToken cancellationToken) =>
-                next.PreviewAsync(key, new NextRequest(ready, epic, [.. http.Query["label"].OfType<string>()], repo, limit, null), cancellationToken))
+        door.MapGet("/{key}/next", (string key, HttpRequest http, bool? ready, string? epic, string? repo, string? cycle, int? limit, Next next, CancellationToken cancellationToken) =>
+                next.PreviewAsync(key, new NextRequest(ready, epic, [.. http.Query["label"].OfType<string>()], repo, limit, null, cycle), cancellationToken))
             .WithName("PreviewNext")
             .WithSummary("What the caller would be handed, in that order — the ready-for-agents list — and why the rest is not on it.")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -172,15 +172,23 @@ public static class ProjectEndpoints
             PatchBody.Flag(body, "triage_required"),
             PatchBody.Flag(body, "review_required"),
             PatchBody.Given(body, "instructions"),
-            PatchBody.Text(body, "instructions"), PatchBody.Given(body, "group_id"), GroupId(body));
+            PatchBody.Text(body, "instructions"), PatchBody.Given(body, "workspace_id") || PatchBody.Given(body, "group_id"), WorkspaceId(body));
     }
 
 
-    private static Guid? GroupId(JsonElement body)
+    private static Guid? WorkspaceId(JsonElement body)
     {
-        if (!body.TryGetProperty("group_id", out var value) || value.ValueKind == JsonValueKind.Null) return null;
-        if (value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id)) return id;
-        throw Planaffe.Domain.Refusal.Validation("group_id", "A group ID is a UUID or null.");
+        Guid? Read(string field)
+        {
+            if (!body.TryGetProperty(field, out var value) || value.ValueKind == JsonValueKind.Null) return null;
+            if (value.ValueKind == JsonValueKind.String && value.TryGetGuid(out var id)) return id;
+            throw Planaffe.Domain.Refusal.Validation(field, "A workspace ID is a UUID or null.");
+        }
+        if (!PatchBody.Given(body, "workspace_id")) return Read("group_id");
+        var workspace = Read("workspace_id");
+        if (PatchBody.Given(body, "group_id") && workspace != Read("group_id"))
+            throw Planaffe.Domain.Refusal.Validation("workspace_id", "The workspace_id and group_id values disagree.");
+        return workspace;
     }
     private static Task NeedsYouValidator(
         OpenApiOperation operation,

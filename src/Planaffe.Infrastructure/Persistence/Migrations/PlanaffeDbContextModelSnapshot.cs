@@ -576,6 +576,41 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToTable("comment", (string)null);
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Issues.InboxEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<Guid?>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<bool>("Read")
+                        .HasColumnType("boolean")
+                        .HasColumnName("read");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_inbox_entry");
+
+                    b.HasIndex("RecipientId", "Id")
+                        .HasDatabaseName("inbox_recipient");
+
+                    b.ToTable("inbox_entry", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Issues.Issue", b =>
                 {
                     b.Property<Guid>("Id")
@@ -801,6 +836,109 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Projects.Cycle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<Guid?>("FinishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("finished_by");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("name");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid?>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId")
+                        .IsUnique()
+                        .HasDatabaseName("cycle_active")
+                        .HasFilter("started_at is not null and finished_at is null");
+
+                    b.HasIndex("ProjectId", "StartDate");
+
+                    b.ToTable("cycle", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_cycle_dates", "start_date <= end_date");
+
+                            t.HasCheckConstraint("ck_cycle_lifecycle", "(started_by is null) = (started_at is null) and (finished_by is null) = (finished_at is null) and (finished_at is null or started_at is not null)");
+                        });
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.CycleAssignment", b =>
+                {
+                    b.Property<Guid>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.HasKey("IssueId");
+
+                    b.HasIndex("CycleId");
+
+                    b.ToTable("cycle_assignment", (string)null);
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.CycleSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<Guid?>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CycleId");
+
+                    b.HasIndex("IssueId");
+
+                    b.ToTable("cycle_snapshot", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Projects.Label", b =>
                 {
                     b.Property<Guid>("Id")
@@ -866,10 +1004,6 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("deleted_by");
 
-                    b.Property<Guid?>("GroupId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("group_id");
-
                     b.Property<string>("Instructions")
                         .HasColumnType("text")
                         .HasColumnName("instructions");
@@ -912,6 +1046,10 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
                     b.HasKey("Id")
                         .HasName("pk_project");
 
@@ -949,7 +1087,7 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToTable("project_access", (string)null);
                 });
 
-            modelBuilder.Entity("Planaffe.Domain.Projects.ProjectGroup", b =>
+            modelBuilder.Entity("Planaffe.Domain.Projects.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
@@ -1721,6 +1859,26 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_comment_issue");
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Issues.InboxEntry", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Issues.Issue", null)
+                        .WithMany()
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Domain.Issues.Question", null)
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Planaffe.Domain.Identities.User", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Issues.Issue", b =>
                 {
                     b.HasOne("Planaffe.Domain.Identities.Identity", null)
@@ -1851,6 +2009,54 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_question_project");
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Projects.Cycle", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Identities.Identity", null)
+                        .WithMany()
+                        .HasForeignKey("FinishedBy")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Planaffe.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Domain.Identities.Identity", null)
+                        .WithMany()
+                        .HasForeignKey("StartedBy")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.CycleAssignment", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Projects.Cycle", null)
+                        .WithMany()
+                        .HasForeignKey("CycleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Domain.Issues.Issue", null)
+                        .WithMany()
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.CycleSnapshot", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Projects.Cycle", null)
+                        .WithMany()
+                        .HasForeignKey("CycleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Domain.Issues.Issue", null)
+                        .WithMany()
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Projects.Label", b =>
                 {
                     b.HasOne("Planaffe.Domain.Projects.Project", null)
@@ -1876,9 +2082,9 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("fk_project_deleted_by");
 
-                    b.HasOne("Planaffe.Domain.Projects.ProjectGroup", null)
+                    b.HasOne("Planaffe.Domain.Projects.Workspace", null)
                         .WithMany()
-                        .HasForeignKey("GroupId")
+                        .HasForeignKey("WorkspaceId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 

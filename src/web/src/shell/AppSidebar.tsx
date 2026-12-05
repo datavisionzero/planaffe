@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
-import { LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
+import { InboxIcon, LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
 import { api, type Project } from "@/api/client";
 import {
   Sidebar,
@@ -75,6 +75,11 @@ export function AppSidebar({ area }: { area: Area }) {
             and the knowledge base no project, so this is a door and never a
             view of the other side. */}
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton isActive={pathname === "/inbox"} render={<NavLink to="/inbox" onClick={close} />}>
+              <InboxIcon /><span>Inbox</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             {area.at === "tracker" ? (
               <SidebarMenuButton render={<NavLink to="/spaces" onClick={close} />}>

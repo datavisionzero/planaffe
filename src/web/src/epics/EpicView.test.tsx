@@ -44,7 +44,8 @@ it("opens the epic itself: the living document, the progress and its issues", as
   expect(await screen.findByText("React on its own toolchain.")).toBeInTheDocument();
   expect(screen.getByText("1 of 3 closed")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "PLAN-43" })).toHaveAttribute("href", "/PLAN/issues/43");
-  expect(screen.getByRole("link", { name: "In the issue list" })).toHaveAttribute("href", "/PLAN/issues?epic=PLAN-E4");
+  expect(screen.getByRole("link", { name: "In the issue list" })).toHaveAttribute("href", "/PLAN/issues?epic=PLAN-E4&layout=list");
+  expect(screen.getByRole("link", { name: "Open board" })).toHaveAttribute("href", "/PLAN/issues?epic=PLAN-E4&layout=board");
   // Deciding that something hangs under this bracket starts here, and the
   // form is reached with the bracket already filled in.
   expect(screen.getByRole("link", { name: "New issue" })).toHaveAttribute("href", "/PLAN/issues/new?epic=PLAN-E4");

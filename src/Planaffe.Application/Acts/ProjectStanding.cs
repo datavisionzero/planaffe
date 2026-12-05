@@ -19,7 +19,10 @@ public sealed record ProjectStandingShape(
     Standing Standing,
     StandingBecause Because,
     StandingAttentionShape NeedsYou,
-    StandingWorkShape Work, Guid? GroupId = null);
+    StandingWorkShape Work, Guid? WorkspaceId = null)
+{
+    public Guid? GroupId => WorkspaceId;
+}
 
 /// <summary>
 /// The overview (<c>docs/human-interface.md</c>): every project the caller
@@ -85,7 +88,7 @@ public sealed class ReadStanding(
                     standing,
                     StandingScale.Why(facts, standing),
                     new StandingAttentionShape(facts.Questions, facts.InReview, facts.Unready, facts.Stuck, facts.Oldest),
-                    new StandingWorkShape(facts.InProgress, facts.Ready, facts.Open), project.GroupId);
+                    new StandingWorkShape(facts.InProgress, facts.Ready, facts.Open), project.WorkspaceId);
             })
             // Worst first, then whoever has been waiting longest, then the key —
             // so that what needs a human is the first thing under the reader's

@@ -33,6 +33,7 @@ public static class HistoryField
 
     public const string Claim = "claim";
 
+    public const string Cycle = "cycle";
     public const string Epic = "epic";
     public const string Parent = "parent";
 

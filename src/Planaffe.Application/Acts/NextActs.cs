@@ -6,13 +6,13 @@ using Planaffe.Domain.Projects;
 namespace Planaffe.Application.Acts;
 
 /// <summary>The filters of <c>next</c>, as query parameters on GET and as a body on POST.</summary>
-public sealed record NextRequest(bool? Ready, string? Epic, IReadOnlyList<string>? Label, string? Repo, int? Limit, int? Wait);
+public sealed record NextRequest(bool? Ready, string? Epic, IReadOnlyList<string>? Label, string? Repo, int? Limit, int? Wait, string? Cycle = null);
 
 /// <summary>What <c>GET /projects/{key}/next</c> answers: the "ready for agents" list, and why the rest is not on it.</summary>
-public sealed record NextPage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, Reasons Reasons);
+public sealed record NextPage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, Reasons Reasons, string? Message = null);
 
 /// <summary>What <c>POST /projects/{key}/next</c> answers: the issue taken, or nothing and why.</summary>
-public sealed record NextAnswer(IssueShape? Issue, Reasons Reasons);
+public sealed record NextAnswer(IssueShape? Issue, Reasons Reasons, string? Message = null);
 
 /// <summary>
 /// The question the product exists to answer (VISION 10): what would the caller
@@ -31,7 +31,8 @@ public sealed class Next(
     IssueAssembler assembler,
     IChanges changes,
     InstanceSettings settings,
-    TimeProvider clock)
+    TimeProvider clock,
+    ICycles cycles)
 {
     public const int DefaultLimit = 50;
     public const int MaximumWaitSeconds = Waits.MaximumSeconds;
@@ -52,7 +53,8 @@ public sealed class Next(
             await assembler.SummariesAsync(ordered, cancellationToken),
             await issues.CountWorkableAsync(query, cancellationToken),
             hasMore,
-            await issues.ReasonsAsync(query, cancellationToken));
+            await issues.ReasonsAsync(query, cancellationToken),
+            page.Length == 0 ? await CycleMessageAsync(query, cancellationToken) : null);
     }
 
     public async Task<NextAnswer> TakeAsync(string projectKey, NextRequest request, CancellationToken cancellationToken)
@@ -105,6 +107,7 @@ public sealed class Next(
 
         var taken = await transactions.RunAsync(async () =>
         {
+            if (query.CurrentCycle) await cycles.LockProjectAsync(query.ProjectId, cancellationToken);
             var ids = await issues.NextWorkableAsync(query, 1, lockOne: true, cancellationToken);
             if (ids.Count == 0)
             {
@@ -126,12 +129,16 @@ public sealed class Next(
         var reasons = await issues.ReasonsAsync(query, cancellationToken);
         if (taken is null)
         {
-            return new NextAnswer(null, reasons);
+            return new NextAnswer(null, reasons, await CycleMessageAsync(query, cancellationToken));
         }
 
         var row = (await issues.FindLiveManyAsync([taken.Value], cancellationToken)).Single();
         return new NextAnswer(await assembler.CompleteAsync(row, cancellationToken), reasons);
     }
+
+    private async Task<string?> CycleMessageAsync(NextQuery query, CancellationToken token) =>
+        !query.CurrentCycle ? null : await cycles.ActiveAsync(query.ProjectId, token)
+            ? "No workable issue in the active cycle." : "This project has no active cycle.";
 
     private async Task<NextQuery> QueryAsync(string projectKey, NextRequest request, CancellationToken cancellationToken)
     {
@@ -175,6 +182,8 @@ public sealed class Next(
                 new Dictionary<string, object?> { ["label"] = request.Repo });
         }
 
+        if (request.Cycle is not null && request.Cycle != "current") throw Refusal.Validation("cycle", "Use current to select work from the active cycle.");
+
         return new NextQuery(
             project.Id,
             caller.Id,
@@ -182,6 +191,7 @@ public sealed class Next(
             epicId,
             epicNone,
             request.Label ?? [],
-            request.Repo);
+            request.Repo,
+            request.Cycle == "current");
     }
 }

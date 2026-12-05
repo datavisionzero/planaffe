@@ -2,6 +2,7 @@ using System.Globalization;
 using Planaffe.Application.Ports;
 using Planaffe.Domain;
 using Planaffe.Domain.History;
+using Planaffe.Domain.Identities;
 using Planaffe.Domain.Issues;
 using Planaffe.Domain.Projects;
 
@@ -45,6 +46,7 @@ public sealed class ChangeIssue(
     IEpics epics,
     IIdentities identities,
     IIssues issues,
+    IInbox inbox,
     IHistory history,
     ITransactions transactions,
     IssueAssembler assembler,
@@ -159,14 +161,7 @@ public sealed class ChangeIssue(
             throw new Refusal(RefusalCode.EpicInherited, "A sub-issue's epic follows its parent.");
         }
 
-        if (expected is { } version && issue.UpdatedAt != version)
-        {
-            var current = await issues.LiveAsync(key, settings, cancellationToken);
-            throw new Refusal(
-                RefusalCode.Stale,
-                $"{before.Key} changed at {issue.UpdatedAt:yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'}; you last read it at {version:yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'}.",
-                new Dictionary<string, object?> { ["current"] = await assembler.CompleteAsync(current, cancellationToken) });
-        }
+        await assembler.RequireVersionAsync(issue, before, expected, cancellationToken);
 
         var now = clock.GetUtcNow();
 
@@ -267,6 +262,8 @@ public sealed class ChangeIssue(
         {
             var old = issue.AssigneeId;
             issue.Assign(assignee?.Id, now);
+            if (assignee is User recipient && recipient.Id != caller.Id)
+                await inbox.DeliverAsync(recipient.Id, project.Id, issue.Id, null, now, cancellationToken);
             history.Add(HistoryEntry.OnIssue(issue.Id, caller.Id, now, HistoryField.Assignee, old?.ToString(), assignee?.Id.ToString()));
         }
 

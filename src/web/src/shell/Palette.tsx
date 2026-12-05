@@ -48,6 +48,8 @@ const settle = 150;
  * inside a Base UI dialog, which is what a palette is before it does more.
  */
 type PaletteProps = {
+  switchView?: string;
+  createIssue: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   projects: Project[];
@@ -61,7 +63,7 @@ type PaletteProps = {
   onShortcuts: () => void;
 };
 
-export function Palette({ open, onOpenChange, projects, current, spaces, space, knowledge, onShortcuts }: PaletteProps) {
+export function Palette({ open, onOpenChange, projects, current, createIssue, switchView = "ready", spaces, space, knowledge, onShortcuts }: PaletteProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="top-[20%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg" showCloseButton={false}>
@@ -74,6 +76,8 @@ export function Palette({ open, onOpenChange, projects, current, spaces, space, 
             onOpenChange={onOpenChange}
             projects={projects}
             current={current}
+            switchView={switchView}
+            createIssue={createIssue}
             spaces={spaces}
             space={space}
             knowledge={knowledge}
@@ -86,7 +90,7 @@ export function Palette({ open, onOpenChange, projects, current, spaces, space, 
 }
 
 /** Mounted while the palette is open, so that its query starts empty every time. */
-function PaletteBody({ onOpenChange, projects, current, spaces, space, knowledge, onShortcuts }: Omit<PaletteProps, "open">) {
+function PaletteBody({ onOpenChange, projects, current, createIssue, switchView = "ready", spaces, space, knowledge, onShortcuts }: Omit<PaletteProps, "open">) {
   const navigate = useNavigate();
   const { setTheme } = useTheme();
   const { signOut } = useSession();
@@ -214,7 +218,7 @@ function PaletteBody({ onOpenChange, projects, current, spaces, space, knowledge
     // can be created is reachable from it too.
     if (current !== undefined) {
       list.push(
-        { id: "create:issue", label: "Create issue", hint: current.key, group: "Create", run: go(`/${current.key}/issues/new`) },
+        { id: "create:issue", label: "Create issue", hint: current.key, group: "Create", run: () => { onOpenChange(false); createIssue(); } },
         { id: "create:epic", label: "Create epic", hint: current.key, group: "Create", run: go(`/${current.key}/epics/new`) },
       );
     }
@@ -280,7 +284,7 @@ function PaletteBody({ onOpenChange, projects, current, spaces, space, knowledge
           hint: project.key,
           group: "Switch project",
           run: () => {
-            go(`/${project.key}/ready`)();
+            go(`/${project.key}/${switchView}`)();
           },
         });
       }
@@ -302,7 +306,7 @@ function PaletteBody({ onOpenChange, projects, current, spaces, space, knowledge
     );
 
     return list;
-  }, [current, found, navigate, needle, onOpenChange, onShortcuts, projectKey, projects, searching, searchingKnowledge, setTheme, signOut, space, spaces]);
+  }, [current, createIssue, switchView, found, navigate, needle, onOpenChange, onShortcuts, projectKey, projects, searching, searchingKnowledge, setTheme, signOut, space, spaces]);
 
   const matching = useMemo(() => {
     const lowered = needle.toLowerCase();

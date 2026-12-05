@@ -508,7 +508,7 @@ describe("the shell (ADR 0006)", () => {
 
     await user.keyboard("p");
 
-    expect(await screen.findByRole("dialog", { name: "Your projects" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Switch project" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Search projects" })).toHaveFocus();
     expect(screen.getByRole("option", { name: /logaffe/ })).toBeInTheDocument();
   });

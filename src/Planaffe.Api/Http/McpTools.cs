@@ -19,7 +19,7 @@ public sealed class McpTools
     // credentials or manages access, never becomes a tool by being registered.
     private const string Operations = """
         ReadVersion ReadMe ReportAgentMetadata
-        ListProjects ReadProject ListProjectGroups ReadStanding PreviewNext TakeNext ListNeedsYou
+        ListProjects ReadProject ListWorkspaces ListProjectGroups ReadStanding PreviewNext TakeNext ListNeedsYou
         ListLabels CreateLabel ChangeLabel DeleteLabel RestoreLabel
         CreateIssues ListIssues ReadIssue ChangeIssue ChangeIssues DeleteIssue DeleteIssues RestoreIssue
         AddIssueLabel RemoveIssueLabel AddBlocker RemoveBlocker ClaimIssue ReleaseIssue CloseIssue ReviewIssue ReopenIssue
@@ -179,7 +179,7 @@ public sealed class McpTools
             Description = new JsonObject
             {
                 ["name"] = name,
-                ["description"] = (string?)operation["summary"] ?? "List the visible project groups.",
+                ["description"] = (string?)operation["summary"] ?? "List the visible workspaces.",
                 ["inputSchema"] = inputSchema,
                 ["annotations"] = new JsonObject { ["readOnlyHint"] = method == "GET", ["openWorldHint"] = false },
             };

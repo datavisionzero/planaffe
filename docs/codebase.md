@@ -203,7 +203,7 @@ published output.
 
 Its own layout follows the shell
 ([ADR 0006](./adr/0006-the-web-application-is-a-shell-before-it-is-a-screen.md)):
-one folder per area — `shell`, `issues`, `epics`, `releases`,
+one folder per area — `shell`, `issues`, `epics`, `cycles`, `releases`,
 `projects`, `spaces`, `settings`, `session`, `shared`, `api`, beside the
 `components`, `hooks` and `lib` of the component layer — where each area owns its screens and
 `shell/Shell.tsx` owns the routes. `spaces` is the knowledge base, which is the

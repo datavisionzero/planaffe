@@ -24,7 +24,7 @@ public sealed class ClaimIssue(
     InstanceSettings settings,
     TimeProvider clock)
 {
-    public async Task<IssueShape> ExecuteAsync(string key, bool force, CancellationToken cancellationToken)
+    public async Task<IssueShape> ExecuteAsync(string key, bool force, CancellationToken cancellationToken, DateTimeOffset? expected = null)
     {
         var caller = callerIdentity.Caller;
         var row = await issues.LiveAsync(key, settings, cancellationToken);
@@ -36,6 +36,7 @@ public sealed class ClaimIssue(
             {
                 var issue = await issues.LoadForWriteAsync(row.Id, cancellationToken)
                     ?? throw new Refusal(RefusalCode.NotFound, $"No issue {key}.");
+                await assembler.RequireVersionAsync(issue, row, expected, cancellationToken);
 
                 var before = issue.Status;
                 var now = clock.GetUtcNow();
@@ -116,7 +117,7 @@ public sealed class ReleaseIssue(
     InstanceSettings settings,
     TimeProvider clock)
 {
-    public async Task<IssueShape> ExecuteAsync(string key, CancellationToken cancellationToken)
+    public async Task<IssueShape> ExecuteAsync(string key, CancellationToken cancellationToken, DateTimeOffset? expected = null)
     {
         var caller = callerIdentity.Caller;
         var row = await issues.LiveAsync(key, settings, cancellationToken);
@@ -128,6 +129,7 @@ public sealed class ReleaseIssue(
             {
                 var issue = await issues.LoadForWriteAsync(row.Id, cancellationToken)
                     ?? throw new Refusal(RefusalCode.NotFound, $"No issue {key}.");
+                await assembler.RequireVersionAsync(issue, row, expected, cancellationToken);
 
                 var now = clock.GetUtcNow();
                 var released = issue.Release(caller.Id, caller.Kind, now);

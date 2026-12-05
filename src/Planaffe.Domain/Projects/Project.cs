@@ -48,8 +48,8 @@ public sealed class Project
 
     public string Name { get; private set; } = null!;
 
-    public Guid? GroupId { get; private set; }
-    public void AssignGroup(Guid? id, DateTimeOffset at) { GroupId = id; UpdatedAt = at; }
+    public Guid? WorkspaceId { get; private set; }
+    public void AssignWorkspace(Guid? id, DateTimeOffset at) { WorkspaceId = id; UpdatedAt = at; }
 
     public bool TriageRequired { get; private set; }
 

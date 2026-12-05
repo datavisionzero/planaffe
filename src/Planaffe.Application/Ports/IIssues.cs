@@ -121,7 +121,8 @@ public sealed record IssueQuery(
     bool? Blocked,
     bool? HasOpenQuestion,
     string? Search,
-    bool Deleted);
+    bool Deleted,
+    Guid? CycleId = null);
 
 /// <summary>
 /// Where a page ended: the sort key, the number and the id of its last item.
@@ -194,7 +195,8 @@ public sealed record NextQuery(
     Guid? EpicId,
     bool EpicNone,
     IReadOnlyList<string> Labels,
-    string? RepoLabel);
+    string? RepoLabel,
+    bool CurrentCycle = false);
 
 /// <summary>
 /// Why the rest was not handed out (VISION 10): seven independent counts over

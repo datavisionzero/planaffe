@@ -418,3 +418,48 @@ it("survives a browser that refuses storage", async () => {
   expect(await screen.findByText("Step 0")).toBeInTheDocument();
   vi.restoreAllMocks();
 });
+
+it("keeps the epic filter, server totals and cursor when switching to a board", async () => {
+  const instance = renderList({
+    "GET /issues": (request: Request) => {
+      const params = new URL(request.url).searchParams;
+      if (params.get("status") !== "todo") return { items: [], total: 0, next_cursor: null };
+      return params.has("cursor")
+        ? { items: [anIssue("PLAN-51", "Later card")], total: 51, next_cursor: null }
+        : { items: [anIssue("PLAN-1", "First card")], total: 51, next_cursor: "more" };
+    },
+  }, "/PLAN/issues?epic=PLAN-E4");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Board" }));
+  const todo = await screen.findByRole("region", { name: "Todo" });
+  expect(await within(todo).findByRole("button", { name: "Todo, 51 issues" })).toBeVisible();
+  expect(within(todo).getByRole("link", { name: "New issue in Todo" })).toHaveAttribute("href", "/PLAN/issues/new?epic=PLAN-E4&status=todo");
+  await user.click(within(todo).getByRole("button", { name: "Load more todo issues" }));
+  expect(await within(todo).findByText("Later card")).toBeVisible();
+  expect(issueCalls(instance).every((request) => new URL(request.url).searchParams.get("epic") === "PLAN-E4")).toBe(true);
+  expect(screen.getByRole("button", { name: "Done, 0 issues" })).toHaveAttribute("aria-expanded", "false");
+});
+
+it("refuses a stale card action and refreshes the holder after a competing claim", async () => {
+  const todo = anIssue("PLAN-1", "Racing claim");
+  const claimed = { ...todo, status: "in_progress", updated_at: "2026-08-03T10:00:00Z", claim: { holder: { name: "worker" } } };
+  let latest: typeof todo | typeof claimed = todo;
+  const instance = renderList({
+    "GET /issues": (request: Request) => {
+      const cards = new URL(request.url).searchParams.get("status") === latest.status ? [latest] : [];
+      return { items: cards, total: cards.length, next_cursor: null };
+    },
+    "POST /issues/PLAN-1/claim": () => { latest = claimed; return { status: 412, body: { detail: "PLAN-1 changed." } }; },
+  }, "/PLAN/issues?layout=board");
+  const user = userEvent.setup();
+  const menu = await screen.findByRole("button", { name: "Actions for PLAN-1" });
+  menu.focus();
+  await user.keyboard("{Enter}");
+  const claim = await screen.findByRole("menuitem", { name: "Claim issue" });
+  claim.focus();
+  await user.keyboard("{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("PLAN-1 changed");
+  const inProgress = screen.getByRole("region", { name: "In progress" });
+  expect(await within(inProgress).findByText("Claimed by worker")).toBeVisible();
+  expect(instance.calls.find((request) => request.method === "POST")?.headers.get("If-Match")).toBe(todo.updated_at);
+});

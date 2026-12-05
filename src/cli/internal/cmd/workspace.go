@@ -10,14 +10,14 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func newProjectGroup(g *globals) *cobra.Command {
-	root := &cobra.Command{Use: "project-group", Short: "Flat groups for project navigation."}
-	root.AddCommand(&cobra.Command{Use: "list", Args: cobra.NoArgs, Short: "List visible project groups.", RunE: func(cmd *cobra.Command, args []string) error {
+func newWorkspace(g *globals) *cobra.Command {
+	root := &cobra.Command{Use: "workspace", Aliases: []string{"project-group"}, Short: "Workspaces for project navigation."}
+	root.AddCommand(&cobra.Command{Use: "list", Args: cobra.NoArgs, Short: "List visible workspaces.", RunE: func(cmd *cobra.Command, args []string) error {
 		_, c, err := g.load()
 		if err != nil {
 			return err
 		}
-		r, err := client.Checked(c.ListProjectGroupsWithResponse(cmd.Context()))
+		r, err := client.Checked(c.ListWorkspacesWithResponse(cmd.Context()))
 		if err != nil {
 			return err
 		}
@@ -31,9 +31,9 @@ func newProjectGroup(g *globals) *cobra.Command {
 	}})
 	for _, create := range []bool{true, false} {
 		var description string
-		use, short, count := "create NAME", "Create a project group (administrators only).", 1
+		use, short, count := "create NAME", "Create a workspace (administrators only).", 1
 		if !create {
-			use, short, count = "edit ID NAME", "Replace a group's name and description (administrators only).", 2
+			use, short, count = "edit ID NAME", "Replace a workspace's name and description (administrators only).", 2
 		}
 		command := &cobra.Command{Use: use, Short: short, Args: cobra.ExactArgs(count), RunE: func(cmd *cobra.Command, args []string) error {
 			_, c, err := g.load()
@@ -41,10 +41,10 @@ func newProjectGroup(g *globals) *cobra.Command {
 				return err
 			}
 			name := args[len(args)-1]
-			body := api.SaveProjectGroupRequest{Name: &name, Description: &description}
-			var group *api.ProjectGroup
+			body := api.SaveWorkspaceRequest{Name: &name, Description: &description}
+			var group *api.Workspace
 			if create {
-				r, err := client.Checked(c.CreateProjectGroupWithResponse(cmd.Context(), body))
+				r, err := client.Checked(c.CreateWorkspaceWithResponse(cmd.Context(), body))
 				if err != nil {
 					return err
 				}
@@ -54,7 +54,7 @@ func newProjectGroup(g *globals) *cobra.Command {
 				if err != nil {
 					return &config.UsageError{Message: "ID is a UUID."}
 				}
-				r, err := client.Checked(c.ChangeProjectGroupWithResponse(cmd.Context(), id, body))
+				r, err := client.Checked(c.ChangeWorkspaceWithResponse(cmd.Context(), id, body))
 				if err != nil {
 					return err
 				}
@@ -69,7 +69,7 @@ func newProjectGroup(g *globals) *cobra.Command {
 		command.Flags().StringVar(&description, "description", "", "optional description; omitted on edit clears it")
 		root.AddCommand(command)
 	}
-	root.AddCommand(&cobra.Command{Use: "dissolve ID", Short: "Remove a group, keeping all projects (administrators only).", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	root.AddCommand(&cobra.Command{Use: "dissolve ID", Short: "Remove a workspace, keeping all projects (administrators only).", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		id, err := uuid.Parse(args[0])
 		if err != nil {
 			return &config.UsageError{Message: "ID is a UUID."}
@@ -78,14 +78,14 @@ func newProjectGroup(g *globals) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		_, err = client.Checked(c.DeleteProjectGroupWithResponse(cmd.Context(), id))
+		_, err = client.Checked(c.DeleteWorkspaceWithResponse(cmd.Context(), id))
 		if err != nil {
 			return err
 		}
 		if g.json {
 			return render.JSON(cmd.OutOrStdout(), map[string]any{"id": id, "dissolved": true})
 		}
-		fmt.Fprintln(cmd.OutOrStdout(), "Group dissolved; projects are now ungrouped.")
+		fmt.Fprintln(cmd.OutOrStdout(), "Workspace dissolved. Its projects now have no workspace.")
 		return nil
 	}})
 	return root

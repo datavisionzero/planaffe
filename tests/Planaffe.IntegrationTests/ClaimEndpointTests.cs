@@ -16,6 +16,25 @@ public sealed class ClaimEndpointTests(PostgresFixture postgres)
     private static readonly CancellationToken Ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task A_stale_board_release_preserves_the_new_holders_claim()
+    {
+        await using var instance = await AnInstance.BootstrappedAsync(postgres);
+        using var admin = await Seeded(instance);
+        using var agent = await AgentAsync(instance, admin, "quiet-otter-42");
+        using var claimed = await agent.PostAsJsonAsync("/issues/PLAN-1/claim", new { }, Ct);
+        var before = await claimed.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        using var takeover = await admin.PostAsJsonAsync("/issues/PLAN-1/claim", new { force = true }, Ct);
+        Assert.Equal(HttpStatusCode.OK, takeover.StatusCode);
+
+        using var release = new HttpRequestMessage(HttpMethod.Post, "/issues/PLAN-1/release");
+        release.Headers.TryAddWithoutValidation("If-Match", before.GetProperty("updated_at").GetString());
+        var problem = await ProjectEndpointTests.Problem(await admin.SendAsync(release, Ct), HttpStatusCode.PreconditionFailed, "stale");
+        var current = problem.GetProperty("current");
+        Assert.Equal("in_progress", current.GetProperty("status").GetString());
+        Assert.Equal("user", current.GetProperty("claim").GetProperty("holder").GetProperty("kind").GetString());
+    }
+
+    [Fact]
     public async Task Two_concurrent_claims_produce_exactly_one_winner()
     {
         await using var instance = await AnInstance.BootstrappedAsync(postgres);

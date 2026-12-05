@@ -210,8 +210,11 @@ function Issues({ loaded, project, epic }: { loaded: Load<IssueSummary[]>; proje
       title="Issues"
       action={
         <span className="flex items-center gap-3">
-          <Link className="text-xs text-brand hover:underline" to={`/${project}/issues?epic=${epic.key}`}>
+          <Link className="text-xs text-brand hover:underline" to={`/${project}/issues?epic=${epic.key}&layout=list`}>
             In the issue list
+          </Link>
+          <Link className="text-xs text-brand hover:underline" to={`/${project}/issues?epic=${epic.key}&layout=board`}>
+            Open board
           </Link>
           {/* The bracket is where somebody decides that something else hangs
               under it, so the way to add it starts here and arrives at the

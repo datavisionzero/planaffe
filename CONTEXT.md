@@ -120,11 +120,13 @@ It is not a **space** either — the knowledge base's bracket holds no issues, n
 keys and no workflow, and the two never stand in for one another (ADR 0027).
 _Avoid_: workspace, team, repository
 
-**Project group**:
-A flat, optional grouping for navigation. Each project belongs to at most one
-group. Groups carry a name and optional description, never access or workflow.
-Dissolving a group leaves its projects ungrouped.
-_Avoid_: workspace, portfolio, space, folder
+**Workspace**:
+A flat, optional grouping of projects for navigation. Each project belongs to
+at most one workspace. A workspace carries a name and optional description.
+Project access determines visibility. Dissolving a workspace leaves its projects
+ungrouped. The HTTP contract and CLI also accept the earlier *project group*
+spelling for compatibility.
+_Avoid_: portfolio, space, folder
 
 **Project file**:
 The `.planaffe` file in the root of a repository, checked in, pointing from that
@@ -160,6 +162,17 @@ no name until publishing names it, freezes it and opens the next; a sub-issue
 ships with its parent.
 _Avoid_: milestone, version, sprint, iteration
 
+**Cycle**:
+An optional planning period in one project. Planned dates may overlap. A cycle
+starts explicitly, and at most one cycle is active in a project. It stays
+active until explicitly finished, even past its end date.
+A sub-issue can be planned independently of its parent. At finish, the cycle
+records its issues and their statuses. The user or agent finishing the cycle
+chooses which unfinished issues to carry forward.
+The issue keeps its claim when it moves between periods.
+The [cycle plan](docs/research/project-navigation-board-and-cycles.md) describes
+the lifecycle and how the instance's time zone determines the end-date indicator.
+
 **Instructions**:
 The Markdown a project carries as the text every agent is handed with every
 ticket — what holds for all work here, whoever does it and in whichever
@@ -194,6 +207,11 @@ with an answer that closes it. It is not a comment, because "are there open
 questions?" is a state rather than a text search. Whoever cannot go on asks;
 asking does not release the claim, and the asker may wait for the answer.
 _Avoid_: query, inquiry, blocker, clarification, needs-info
+
+**Inbox entry**:
+A personal record of an assignment or question on an issue. The recipient sees
+entries across projects they can access. Each entry has its own read state.
+Answering a question updates its entry independently of whether it has been read.
 
 **History**:
 The record of every change to an issue — who, when, which field, from what to

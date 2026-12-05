@@ -1,4 +1,5 @@
 using Planaffe.Application.Ports;
+using Planaffe.Domain;
 using Planaffe.Domain.Identities;
 using Planaffe.Domain.Issues;
 using Planaffe.Domain.Projects;
@@ -16,8 +17,19 @@ public sealed class IssueAssembler(
     IProjects projects,
     ILabels labels,
     IReleases releases,
-    ProjectScope scope)
+    ProjectScope scope,
+    ICycles cycles)
 {
+    // Call while holding the issue's write lock, before applying the requested act.
+    internal async Task RequireVersionAsync(Issue issue, IssueRow row, DateTimeOffset? expected, CancellationToken token)
+    {
+        if (expected is not { } version || issue.UpdatedAt == version) return;
+        var current = await issues.FindLiveAsync(row.ProjectKey, row.Number, token)
+            ?? throw new Refusal(RefusalCode.NotFound, $"No issue {row.Key}.");
+        throw new Refusal(RefusalCode.Stale, $"{row.Key} changed since you last read it.",
+            new Dictionary<string, object?> { ["current"] = await CompleteAsync(current, token) });
+    }
+
     public async Task<IReadOnlyList<IssueSummaryShape>> SummariesAsync(
         IReadOnlyList<IssueRow> rows, CancellationToken cancellationToken)
     {
@@ -144,7 +156,8 @@ public sealed class IssueAssembler(
             new WorkabilityShape(workable, parentGated),
             row.CreatedAt,
             row.UpdatedAt,
-            row.ClosedAt);
+            row.ClosedAt,
+            await cycles.AssignmentAsync(row.Id, cancellationToken));
     }
 
     private async Task<IReadOnlyDictionary<Guid, string>> EpicKeysAsync(IEnumerable<Guid?> epicIds, CancellationToken cancellationToken)

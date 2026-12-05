@@ -543,6 +543,21 @@ is what says which of the two happened.
 **The history dies with its subject.** `on delete cascade` from the issue is
 ADR 0013's decision that a deletion's record does not outlive the row.
 
+## Project cycles
+
+`cycle` stores a named project period, its inclusive dates, and the identities and instants of its explicit start and finish. A partial unique index on the project admits one active period. `cycle_assignment` has the issue ID as its primary key. Issue creation, assignment and cycle transitions serialize on the project row. Finishing locks the affected issues, records their effective statuses from `issue_read`, and applies the carry decisions in the same transaction. An issue changes neither claim holder nor expiry when moved.
+
+`cycle_snapshot` stores the recorded status and a nullable reference to the live issue. Titles and links come from `issue_read`. Soft deletion hides them immediately and purging the issue clears its reference. The anonymous recorded status preserves the historical counts. Deleting the project removes its cycles and snapshots.
+
+## Personal inbox
+
+An `inbox_entry` belongs to one recipient and one issue. A nullable
+`question_id` distinguishes questions from assignments. Each entry stores
+its creation time and read state. Entries are written in the transaction that
+creates the assignment or asks the question. Reads join the current question
+and live issue with the recipient's project access. The `inbox_recipient`
+index pages a recipient's entries by descending UUIDv7.
+
 ## Idempotency
 
 ```sql
