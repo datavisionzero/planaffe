@@ -568,3 +568,33 @@ one with `pa workspace create NAME --description TEXT`, replace its details with
 `pa project edit KEY --workspace UUID` assigns a project. Pass an empty string
 to remove its assignment. The former command `project-group` and flag `--group`
 remain available. All commands support `--json`.
+
+### Runner activity and coding CLIs
+
+Open **Runners** in the sidebar for the live capacity of your own agent identities.
+On an instance with runner monitoring, `pa watch` automatically reports its
+presence. Give it a stable name to recognize it across restarts:
+
+```sh
+pa watch --name workshop-01 --config runner.toml --driver codex
+```
+
+Choose `codex`, `claude`, `antigravity` or `opencode`. Install the corresponding
+executable (`codex`, `claude`, `agy` or `opencode`) and configure its provider
+login and local tool permissions. Each built-in driver starts a fresh
+noninteractive session in the issue checkout, reads the final answer and
+extracts the CLI's reported token usage. For a custom executable, keep using
+`-- COMMAND [ARG...]`; its review/question protocol carries no usage.
+The runner never estimates missing usage. Different providers count cache
+and reasoning tokens differently. The totals describe usage, not invoices.
+
+Each process supplies one slot. Concurrent processes need distinct names per
+agent and separate managed data directories (or separate existing checkouts).
+Use a native process to reuse local tools. Containers can set CPU and memory
+limits and pin tools, with pa, Git and the coding CLI installed in the image.
+Persist each runner's worktrees and provide its credentials at runtime.
+
+The runner sends a heartbeat every 15 seconds. The server marks it offline
+after 45 seconds of silence or on disconnect. The newest 100 visible attempts
+include failures and runs whose signal was lost. Monitoring starts when an
+updated runner connects. Open **Connect a runner** for shell commands.

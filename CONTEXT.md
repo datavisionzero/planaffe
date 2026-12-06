@@ -63,6 +63,11 @@ at a time, and reports the command's review result or question to the instance.
 One runner can serve several projects. Its local configuration maps project
 keys and optional repo labels to Git repositories and keeps a worktree per issue.
 
+**Runner Run**:
+One attempt by a runner to work on one claimed issue, from preparing the
+checkout to reporting the outcome. It records the coding CLI and any token
+usage that CLI reports. A later attempt on the same issue is a new run.
+
 **Agent Token**:
 The credential of an agent **and** its record: it carries the agent's name and
 the metadata the agent reports about itself, is created by a human, shown once,

@@ -1434,6 +1434,82 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToTable("space_access", (string)null);
                 });
 
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.Configurations.RunnerRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Agent")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Connected")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Driver")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("Seen")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Session")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Agent");
+
+                    b.ToTable("runner", (string)null);
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.Configurations.RunnerRunRow", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Driver")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("Finished")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Issue")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Runner")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Session")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Started")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("Tokens")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Runner", "Session")
+                        .IsUnique()
+                        .HasFilter("\"Finished\" IS NULL");
+
+                    b.HasIndex("Runner", "Started");
+
+                    b.ToTable("runner_run", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Infrastructure.Persistence.IdempotencyRecord", b =>
                 {
                     b.Property<Guid>("IdentityId")
@@ -2316,6 +2392,30 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("fk_space_access_user");
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.Configurations.RunnerRow", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Identities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("Agent")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Planaffe.Infrastructure.Persistence.Configurations.RunnerRunRow", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Issues.Issue", null)
+                        .WithMany()
+                        .HasForeignKey("Issue")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Infrastructure.Persistence.Configurations.RunnerRow", null)
+                        .WithMany()
+                        .HasForeignKey("Runner")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Planaffe.Infrastructure.Persistence.IdempotencyRecord", b =>

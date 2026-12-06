@@ -51,7 +51,7 @@ public sealed class ContractTests(PostgresFixture postgres)
                 "/issues", "/issues/{key}", "/issues/{key}/blocked-by/{blockerKey}", "/issues/{key}/claim", "/issues/{key}/close",
                 "/issues/{key}/comments", "/issues/{key}/history", "/issues/{key}/labels/{name}", "/issues/{key}/questions",
                 "/issues/{key}/release", "/issues/{key}/reopen", "/issues/{key}/restore", "/issues/{key}/review",
-                "/me", "/me/email", "/me/inbox", "/me/inbox/{id}/read", "/me/metadata", "/me/password", "/me/token",
+                "/me", "/me/email", "/me/inbox", "/me/inbox/{id}/read", "/me/metadata", "/me/password", "/me/runners", "/me/runners/{id}", "/me/runners/{id}/runs/{run}", "/me/token",
                 "/pages", "/password-recovery", "/password-recovery/complete",
                 "/project-groups", "/project-groups/{id}",
                 "/projects", "/projects/{key}", "/projects/{key}/cycles", "/projects/{key}/cycles/assign",

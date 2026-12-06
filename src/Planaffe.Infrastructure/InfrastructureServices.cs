@@ -56,6 +56,7 @@ public static class InfrastructureServices
         services.AddScoped<IIssues, Issues>();
         services.AddScoped<IGitLab, GitLabStore>();
         services.AddScoped<IInbox, Inbox>();
+        services.AddScoped<IRunners, Runners>();
         services.AddScoped<IReleases, Releases>();
         services.AddScoped<IHistory, History>();
         services.AddScoped<ITransactions, Transactions>();

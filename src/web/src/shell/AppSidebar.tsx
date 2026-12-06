@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import { issueLayout } from "@/issues/issueLayout";
-import { InboxIcon, LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
+import { CpuIcon, InboxIcon, LibraryIcon, SettingsIcon, SquareKanbanIcon } from "lucide-react";
 import { api, type Project } from "@/api/client";
 import {
   Sidebar,
@@ -61,6 +61,10 @@ export function AppSidebar({ area, picker }: { area: Area; picker?: ReactNode })
           <SidebarMenu><SidebarMenuItem>
             <SidebarMenuButton isActive={pathname === "/inbox"} render={<NavLink to="/inbox" onClick={close} />}>
               <InboxIcon /><span>Inbox</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem><SidebarMenuItem>
+            <SidebarMenuButton isActive={pathname === "/runners" || pathname === "/runners/setup"} render={<NavLink to="/runners" onClick={close} />}>
+              <CpuIcon /><span>Runners</span>
             </SidebarMenuButton>
           </SidebarMenuItem></SidebarMenu>
         </SidebarGroup>

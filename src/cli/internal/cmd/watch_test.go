@@ -71,7 +71,7 @@ func TestManagedWatchStartsInIssueWorktreeAndResumes(t *testing.T) {
 	}
 	active := strings.Replace(issue, "2026-09-02T18:03:07.123456Z", time.Now().Add(time.Hour).UTC().Format(time.RFC3339Nano), 1)
 	var projects []string
-	f := &fake{t: t, version: "0.0.0-dev", answer: func(r *http.Request) (int, string) {
+	f := &fake{t: t, version: "0.22.0", answer: func(r *http.Request) (int, string) {
 		switch r.URL.Path {
 		case "/me":
 			return 200, `{"kind":"agent","id":"0198e0c0-0000-7000-8000-000000000001"}`
@@ -167,7 +167,7 @@ func TestWatchHandsOneClaimToALocalProcess(t *testing.T) {
 			}
 			active := strings.Replace(issue, "2026-09-02T18:03:07.123456Z", deadline.UTC().Format(time.RFC3339Nano), 1)
 			calls := []string{}
-			f := &fake{t: t, version: "0.0.0-dev", answer: func(r *http.Request) (int, string) {
+			f := &fake{t: t, version: "0.22.0", answer: func(r *http.Request) (int, string) {
 				calls = append(calls, r.Method+" "+r.URL.Path)
 				switch r.URL.Path {
 				case "/me":

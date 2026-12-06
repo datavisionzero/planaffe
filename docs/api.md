@@ -1256,3 +1256,14 @@ In `PATCH /projects/{key}`, a UUID assigns a workspace and null removes it.
 Omitting the field preserves membership. Assignment requires administrator
 privileges and project access. Existing clients can use `/project-groups` and
 the `group_id` field with the same IDs and permissions.
+
+## Runner activity
+
+`GET /me/runners` returns the user's own runners, their online and occupied
+slots, the latest 100 attempts visible through current project access and
+the number of ready to-do issues across accessible projects before filters.
+Only agent identities may write. `PUT /me/runners/{id}` carries a session,
+name, driver and connect, heartbeat or disconnect signal.
+`PUT /me/runners/{id}/runs/{run}` starts an attempt on a currently held
+issue or records its final outcome and optional reported token count.
+Runner activity never changes an issue's claim or status.

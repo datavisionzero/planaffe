@@ -17,6 +17,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/datavisionzero/planaffe/src/cli/internal/api"
@@ -47,7 +48,7 @@ const IdempotencyHeader = "Idempotency-Key"
 type Client struct {
 	*api.ClientWithResponses
 	key    string
-	writes int
+	writes atomic.Uint64
 }
 
 // New builds the client for cfg. The idempotency key is 32 hex characters per
@@ -80,8 +81,7 @@ func New(cfg config.Config, httpClient *http.Client) (*Client, error) {
 			}
 			req.Header.Set("User-Agent", UserAgent())
 			if req.Method != http.MethodGet && req.Method != http.MethodHead {
-				c.writes++
-				req.Header.Set(IdempotencyHeader, fmt.Sprintf("%s-%d", c.key, c.writes))
+				req.Header.Set(IdempotencyHeader, fmt.Sprintf("%s-%d", c.key, c.writes.Add(1)))
 			}
 			return nil
 		}))

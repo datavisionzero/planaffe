@@ -45,6 +45,8 @@ const IssueView = lazy(() => import("@/issues/IssueView").then((module) => ({ de
 const ReadyView = lazy(() => import("@/issues/ReadyView"));
 const IssueListView = lazy(() => import("@/issues/IssueListView").then(module => ({ default: module.IssueListView })));
 const InboxView = lazy(() => import("@/issues/InboxView").then((module) => ({ default: module.InboxView })));
+const RunnersView = lazy(() => import("@/runners/RunnersView").then(module => ({ default: module.RunnersView })));
+const RunnerSetup = lazy(() => import("@/runners/RunnerSetup").then(module => ({ default: module.RunnerSetup })));
 const NewIssueView = lazy(() => import("@/issues/IssueEditor").then((module) => ({ default: module.NewIssueView })));
 const CyclesView = lazy(() => import("@/cycles/CyclesView").then(module => ({ default: module.CyclesView })));
 const CycleView = lazy(() => import("@/cycles/CyclesView").then(module => ({ default: module.CycleView })));
@@ -246,6 +248,8 @@ function ShellFrame() {
           <Route path="/settings/*" element={<SettingsView />} />
           <Route path="/admin/*" element={<Suspense fallback={<Busy title="Loading the screen…" />}><AdminView /></Suspense>} />
           <Route path="/projects" element={<OverviewView />} />
+          <Route path="/runners" element={<Suspense fallback={<Busy title="Loading runners…" />}><RunnersView /></Suspense>} />
+          <Route path="/runners/setup" element={<Suspense fallback={<Busy title="Loading runner setup…" />}><RunnerSetup /></Suspense>} />
           <Route path="/inbox" element={<Suspense fallback={<Busy title="Loading inbox…" />}><InboxView /></Suspense>} />
           <Route path="/spaces" element={<SpacesView />} />
           <Route path="/spaces/:name" element={<SpaceView />} />

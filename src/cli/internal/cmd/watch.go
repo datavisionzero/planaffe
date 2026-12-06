@@ -15,24 +15,32 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
 	"github.com/datavisionzero/planaffe/src/cli/internal/api"
 	"github.com/datavisionzero/planaffe/src/cli/internal/client"
 	"github.com/datavisionzero/planaffe/src/cli/internal/config"
 	"github.com/datavisionzero/planaffe/src/cli/internal/exit"
+	"github.com/datavisionzero/planaffe/src/cli/internal/version"
 )
 
 func newWatch(g *globals) *cobra.Command {
 	var once bool
 	var wait int32
 	var labels []string
-	var configPath string
+	var configPath, name, driver string
 	cmd := &cobra.Command{
-		Use:   "watch [--config FILE] [--once] [--label NAME] -- COMMAND [ARG...]",
+		Use:   "watch [--config FILE] [--name NAME] [--driver DRIVER | -- COMMAND [ARG...]]",
 		Short: "Run a local coding agent on ready issues, one claim at a time.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 || cmd.ArgsLenAtDash() != 0 {
+			if driver != "" {
+				preset, ok := driverCommands[driver]
+				if !ok || len(args) != 0 {
+					return &config.UsageError{Message: "choose one --driver (codex, claude, antigravity, opencode), or pass a command after --"}
+				}
+				args = preset
+			} else if len(args) == 0 || cmd.ArgsLenAtDash() != 0 {
 				return &config.UsageError{Message: "pass the local command and its arguments after --"}
 			}
 			if wait < 1 || wait > maximumServerWait {
@@ -104,6 +112,38 @@ func newWatch(g *globals) *cobra.Command {
 				return &client.Failure{Code: exit.Denied, Message: "watch needs an agent identity; set PLANAFFE_TOKEN to its agent token"}
 			}
 
+			var monitor *watchMonitor
+			server := me.HTTPResponse.Header.Get(client.VersionHeader)
+			older, _ := version.Compatible("0.22.0", server)
+			if name != "" || driver != "" || !older || server == version.Dev {
+				if name == "" {
+					host, _ := os.Hostname()
+					location := root
+					if location == "" {
+						location = g.dir()
+					}
+					sum := sha256.Sum256([]byte(host + "\x00" + location))
+					name = fmt.Sprintf("runner-%x", sum[:4])
+				}
+				if driver == "" {
+					driver = "custom"
+				}
+				var cancel context.CancelCauseFunc
+				ctx, cancel = context.WithCancelCause(ctx)
+				defer cancel(nil)
+				monitor = &watchMonitor{client: c, id: uuid.NewSHA1(me.JSON200.Id, []byte(name)), signal: api.RunnerSignal{Name: name, Driver: driver, Session: uuid.New()}}
+				closeSession, err := monitor.start(ctx, cancel)
+				if err != nil {
+					return err
+				}
+				defer func() {
+					if err := closeSession(); err != nil {
+						fmt.Fprintf(g.msg(), "Could not report runner disconnect: %v\n", err)
+					}
+				}()
+			} else {
+				driver = "custom"
+			}
 			fmt.Fprintf(g.msg(), "Watching %d repository mapping(s) as %s.\n", len(repositories), me.JSON200.Name)
 			serverWait := &wait
 			if len(repositories) > 1 {
@@ -141,7 +181,26 @@ func newWatch(g *globals) *cobra.Command {
 					return fmt.Errorf("%s was returned without this agent's expiring claim", issue.Key)
 				}
 				fmt.Fprintf(g.msg(), "Starting %s for %s.\n", args[0], issue.Key)
-				if err := runClaimed(ctx, g, c, cfg, *issue, r, root, command, args[1:]); err != nil {
+				run := watchedRun{id: uuid.New(), outcome: "running"}
+				if monitor != nil {
+					if err := monitor.report(ctx, run, issue.Key); err != nil {
+						return fmt.Errorf("report start for claimed %s: %w", issue.Key, err)
+					}
+				}
+				err = runClaimed(ctx, g, c, cfg, *issue, r, root, command, args[1:], driver, &run)
+				if monitor != nil {
+					if err != nil {
+						run.outcome = "failed"
+						if ctx.Err() != nil {
+							run.outcome = "interrupted"
+						}
+					}
+					reportErr := monitor.report(context.WithoutCancel(ctx), run, issue.Key)
+					if reportErr != nil {
+						return errors.Join(err, fmt.Errorf("report %s outcome for %s: %w", run.outcome, issue.Key, reportErr))
+					}
+				}
+				if err != nil {
 					fmt.Fprintf(g.msg(), "Runner stopped at %s. Inspect the checkout and the issue before restarting.\n", issue.Key)
 					return err
 				}
@@ -152,6 +211,8 @@ func newWatch(g *globals) *cobra.Command {
 			return ctx.Err()
 		},
 	}
+	cmd.Flags().StringVar(&driver, "driver", "", "use the built-in codex, claude, antigravity or opencode command and report usage")
+	cmd.Flags().StringVar(&name, "name", "", "stable name on the Runners screen (assigned from machine and directory when omitted)")
 	cmd.Flags().BoolVar(&once, "once", false, "wait one round and handle at most one issue")
 	cmd.Flags().StringVar(&configPath, "config", "", "read repository mappings and manage issue worktrees")
 	cmd.Flags().Int32Var(&wait, "wait", 60, "seconds per outbound wait")
@@ -168,7 +229,7 @@ When a human decision is needed, return {"question":"Progress so far and the spe
 
 `
 
-func runClaimed(parent context.Context, g *globals, c *client.Client, cfg config.Config, issue api.Issue, r watchRepository, root, command string, args []string) error {
+func runClaimed(parent context.Context, g *globals, c *client.Client, cfg config.Config, issue api.Issue, r watchRepository, root, command string, args []string, driver string, run *watchedRun) error {
 	ctx, cancel := context.WithDeadline(parent, *issue.Claim.ExpiresAt)
 	defer cancel()
 	dir := g.dir()
@@ -188,11 +249,11 @@ func runClaimed(parent context.Context, g *globals, c *client.Client, cfg config
 	if err := json.NewEncoder(&prompt).Encode(issue); err != nil {
 		return err
 	}
-	result := &agentOutput{}
+	result := &driverOutput{driver: driver}
 	child := exec.CommandContext(ctx, command, args...)
 	child.Dir = dir
 	child.Env = append(child.Environ(), "PLANAFFE_ISSUE="+issue.Key, "PLANAFFE_URL="+cfg.URL, "PLANAFFE_TOKEN="+cfg.Token)
-	child.Stdin, child.Stdout, child.Stderr = &prompt, result, g.msg()
+	child.Stdin, child.Stdout, child.Stderr = driverPrompt(driver, &prompt), result, g.msg()
 	configureRunnerProcess(child)
 	child.WaitDelay = 2 * time.Second
 	if err := child.Start(); err != nil {
@@ -211,15 +272,20 @@ func runClaimed(parent context.Context, g *globals, c *client.Client, cfg config
 				return err
 			}
 		case err := <-finished:
+			outcome, tokens, parseErr := result.finish()
+			run.tokens = tokens
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			if err != nil {
 				return fmt.Errorf("local command failed: %w", err)
 			}
-			outcome, err := result.outcome()
-			if err != nil {
-				return err
+			if parseErr != nil {
+				return parseErr
+			}
+			run.outcome = "review"
+			if outcome.Question != "" {
+				run.outcome = "question"
 			}
 			// Keep the agent's answer available to the operator even if the
 			// instance is unreachable or refuses the following write.

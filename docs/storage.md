@@ -1214,3 +1214,14 @@ valid CLI key until explicitly revoked.
 nullable description (500 characters). `project.group_id` is a nullable foreign
 key with `ON DELETE SET NULL`. This also clears membership on soft-deleted
 projects when a group is dissolved. No access table refers to a group.
+
+## Runner activity
+
+`runner` stores the agent, stable runner ID, display name, driver, latest
+session, connection state and server-timed heartbeat. An agent index supports
+the owner's overview. `runner_run` records each attempt, links it to its
+runner and issue, and keeps the original driver, timestamps, outcome and
+nullable token total. The runner/start index orders history. A partial unique
+runner/session index admits one unfinished attempt per session. A new
+session may take over a disconnected or expired runner. A missing final
+report remains distinguishable from a reported failure.

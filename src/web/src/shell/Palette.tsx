@@ -267,6 +267,7 @@ function PaletteBody({ onOpenChange, projects, current, createIssue, switchView 
       run: go("/spaces"),
     });
 
+    list.push({ id: "runners", label: "Runners", hint: "Team capacity and run history.", group: "Go to", run: go("/runners") });
     list.push({ id: "create:project", label: "Create project", group: "Create", run: go("/projects/new") });
     list.push({
       id: "overview",
