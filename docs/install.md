@@ -14,7 +14,8 @@ Three containers: Caddy, the instance and its Postgres. The instance applies
 its own migrations, creates the first administrator on the first start and
 serves both the API and the web application on one port; Caddy stands in front
 of it and is the only one of the three with a published port. `pa` is the
-command-line client, built from the same repository.
+command-line client, built from the same repository. To connect an agent to an
+existing HTTPS installation, use the [remote MCP setup](mcp.md).
 
 ## Before you start
 

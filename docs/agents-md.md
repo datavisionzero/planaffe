@@ -5,23 +5,24 @@ over again how tickets work *here* (`VISION.md` 2.1). planaffe is one tracker
 across all repositories, so that paragraph can be written once instead of once
 per project — and this is it.
 
-The block below is meant to be **copied verbatim** into the `AGENTS.md` (or
-`CLAUDE.md`, or whatever the harness reads) of a repository whose tickets live in
-a planaffe instance. Replace `PROJ` with the project key and change nothing else:
-it names no file that only exists here, and it says only what an agent has to
-know to take a ticket and give it back.
+For an MCP-connected agent, copy this block into the working repository:
 
-It is deliberately short. `docs/cli.md` is the complete surface; this is the two
-or three commands an agent actually runs.
+```markdown
+## Tickets
 
-> Two things will point here rather than repeat it: `pa init`, which prints the
-> block when it wires a repository to an instance, and the end of the
-> installation guide. And the project's instructions are on the instance now
-> (`VISION.md` 15.3) — a field on the project, delivered with every ticket — so
-> this text is what they start from, written once on the server instead of once
-> in every repository.
+Use the connected planaffe MCP server. Check your agent identity with
+`read_me`. Read the project key and optional repo label from the root
+`.planaffe` file, or ask which project to use. Read its instructions with
+`read_project`. Select the project overview skill for a read-only summary.
+For delivery, use the matching delivery skill and pass the repository scope
+when claiming work. Ask blocking questions with `ask_question` and record
+the verified result on the issue. Respect required human review.
+```
 
----
+## CLI-only setup
+
+The following block is for repositories using the standalone CLI. Replace
+`PROJ` with the project key.
 
 ````markdown
 ## Tickets

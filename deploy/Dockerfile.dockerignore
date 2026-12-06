@@ -13,3 +13,4 @@ src/web/dist/
 src/cli/
 .github/
 *.md
+!skills/*/SKILL.md

@@ -12,20 +12,17 @@ actually provides, not choosing answers for them.
 
 ## Build the round
 
-Before any other `pa` command, run `pa me`. Continue only for an agent identity;
-otherwise report the mismatch and stop. Never switch to a user's credentials.
-Resolve the project from the working repository or explicit request. If it is
-missing, ask rather than listing the whole instance. Read the project's
-instructions with `pa project view PROJECT --json`, and pass
-`--project PROJECT` explicitly on subsequent commands. Cross-project rounds
-require an explicit request and a resolved list of projects.
+Call `read_me` on the connected planaffe server and check that `kind` is
+`agent`. Use the project named by the user or the `project` entry in the
+checkout's root `.planaffe` file. Ask for the project key if neither supplies
+it. Call `read_project` with that key and read its instructions. Pass the
+project explicitly to scoped tools (`project` or `key` as advertised by
+`tools/list`). A missing project must never widen a query.
 
-Use `pa question list --limit 200 --json`. It returns open questions, oldest
-first. Fetch all pages using `has_more`, `next_cursor` and `--cursor` before
-answering anything, so writes do not shift the page being traversed. Do not use
-`--answered` or `--all` for the queue. Do not substitute `needs-you`, which also
-contains reviews and other work. Do not restrict by epic, readiness, claim,
-issue status or repository label.
+Call `list_questions` with the project, `open: true` and `limit: 200`. Follow
+`next_cursor` with `cursor` until the oldest-first queue is complete before
+writing any answers. Include every epic and repository in the project.
+Cross-project rounds require an explicit request and a resolved project list.
 
 Group by issue in order of its oldest open question and keep the question IDs.
 If the queue is empty, say so and finish. Tell the user how many issues and
@@ -34,9 +31,9 @@ extend the round; skipped IDs stay skipped for this invocation.
 
 ## Discuss one issue at a time
 
-Read `pa issue view ISSUE --json` for the full assignment, project instructions,
+Read `read_issue` with the issue key for the full assignment, project instructions,
 epic context and blocker results. Read relevant code or documents when they
-help establish the options. Refresh `pa question list --issue ISSUE --json`
+help establish the options. Refresh `list_questions` with the project, issue key and `open: true`
 with pagination before presenting its open questions.
 
 For each decision:
@@ -60,23 +57,17 @@ applicability is explicit. Do not extend a decision beyond the stated scope.
 ## Record and continue
 
 Recheck that the question is still open immediately before writing. If someone
-else answered it, report that and move on; do not overwrite their answer. Save
-the user's decision as self-contained text, preserving conditions and reasons:
-
-```sh
-pa question answer QUESTION_ID --file -
-```
-
-Supply the answer on stdin. Use the question UUID, not the issue key. Do not
+else answered it, report that and move on; do not overwrite their answer. Preserve the user's conditions and reasons in a self-contained answer.
+Call `answer_question` with the question UUID in `id`, the user's text in
+`answer`, and an `idempotency_key` reused on any retry. Do not
 save an option letter, your recommendation alone or a claim that the user said
 something they did not say. Keep the answer in the project's language. The
 agent identity remains the author; mention that it records the user's decision
 where useful without copying personal information unnecessarily.
 
-Check the command result. On a conflict or uncertain response, reread the
-questions before retrying. Verify the saved answer with
-`pa question list --issue ISSUE --all --json`, following pagination, then
-briefly acknowledge it and proceed. A failed write is not an answered question.
+Check the tool result. On a conflict or uncertain response, reread the
+questions before retrying. Call `read_question` with the question UUID to verify the saved answer,
+then briefly acknowledge it and proceed. A failed write is not an answered question.
 
 Answering can make an issue workable for other agents immediately, but it does
 not necessarily remove all blockers. This skill does not claim, implement,

@@ -1,6 +1,6 @@
 ---
 name: planaffe-deliver-next-issue
-description: Deliver exactly one planaffe issue selected by pa next --claim as one goal, including implementation, validation, commit, push and verified merge. Use when the user asks for the next workable issue, whether or not it belongs to an epic; do not use to deliver a whole epic or drain an issue queue.
+description: Deliver exactly one planaffe issue selected by an atomic claim as one goal, including implementation, validation, commit, push and verified merge. Use when the user asks for the next workable issue, whether or not it belongs to an epic; do not use to deliver a whole epic or drain an issue queue.
 ---
 
 # Deliver the next issue
@@ -13,37 +13,38 @@ or disable checks.
 
 ## Select once
 
-Before any other `pa` command, run `pa me`. Continue only for an agent identity;
-otherwise report the mismatch and stop. Resolve the project from the working
-repository or user request; ask if neither supplies it. Pass `--project PROJECT`
-explicitly on subsequent commands. Read `pa project view PROJECT --json`,
-repository instructions, relevant architecture decisions, git status, branch
-and remotes. Preserve unrelated work and the current checkout's repository
-filter. If no suitable checkout or repository scope is known, resolve that
-before claiming.
+Call `read_me` on the connected planaffe server and check that `kind` is
+`agent`. Use the project named by the user or the `project` entry in the
+checkout's root `.planaffe` file. Ask for the project key if neither supplies
+it. Call `read_project` with that key and read its instructions. Pass the
+project explicitly to scoped tools (`project` or `key` as advertised by
+`tools/list`). A missing project must never widen a query.
+Read repository instructions, architecture decisions, git status, branch and
+remotes. Confirm the checkout can deliver the requested work. Use its optional
+`repo` value from `.planaffe` on every preview and take. If the checkout has
+no repo entry, check that project-wide selection fits this repository before
+claiming. Supply a fresh `idempotency_key` for each intended write and reuse
+that key with identical arguments when retrying a lost response.
 
 Check the harness's active goal first. If it already names one issue from this
 workflow, resume that issue and its existing branch or pull or merge request;
-do not select another. Do not silently replace an unrelated active goal. If the
-harness has no goal facility, report that the requested one-goal workflow is
-unavailable and stop before claiming.
+do not select another. Do not silently replace an unrelated active goal. If the harness has no goal facility, track the same single-issue objective
+explicitly and disclose that limitation.
 
-For a new run, call `pa next --claim --project PROJECT --json` exactly once,
+For a new run, call `take_next` with the project key exactly once,
 with the current repository filter and no epic or extra ready filter. The
 server selects and claims the highest-ranked *workable* issue atomically:
 priority first, then an epic nobody else is working in, then age. Workable
 means `todo`, unclaimed, permitted by project triage, and free of questions,
 open blockers and other gates. A ticket may have an epic or none. Do not pick
-the oldest row from `pa issue list`, claim a different issue by key, or pull
-another issue after finishing this one. Exit 8 means no issue is workable in
-scope; report the returned reasons and stop without creating an empty goal.
-`pa` itself repeats a claim whose connection dropped, with the same key, and
-the instance answers that repetition with the issue it already claimed. If
-`next --claim` still ends with exit 10, a new invocation is a new request:
-inspect your claims before calling it again rather than risk a second issue.
+the oldest row from `list_issues`, claim a different issue by key, or pull
+another issue after finishing this one. An `issue: null` response means no issue is workable in scope. Report its
+reasons and stop without creating an empty goal. After an uncertain response,
+retry the same claim with its original idempotency key and arguments. Inspect
+your claims before issuing a new request.
 
-Read `pa issue view ISSUE --json` before editing. Announce the selected issue
-and its completion condition. Create one goal with `create_goal`; its objective
+Read `read_issue` with the issue key before editing. Announce the selected issue
+and its completion condition. When available, create one goal with `create_goal`; its objective
 names only this issue's acceptance criteria, appropriate checks, its commit,
 push, actual merge and required acceptance. Set a budget only when the user
 specified one. If goal creation fails after claiming, record the state and
@@ -56,7 +57,7 @@ Use an existing suitable branch or a short-lived branch targeting the normal
 integration branch. Isolate unrelated working-tree changes. Read the issue's
 full context, including its epic description when present, but do not expand
 the goal to other tickets in that epic. Check for already committed work before
-repeating it. Renew a long-running claim with `pa issue claim ISSUE`; if the
+repeating it. Renew a long-running claim with `claim_issue` on the same key; if the
 claim is lost, stop writing and reconcile ownership. Never take over somebody
 else's claim.
 
@@ -67,14 +68,14 @@ comment. Keep internal issue keys and contents out of public branch names,
 commits and request descriptions unless the user explicitly asks to publish
 them.
 
-If work needs a human decision, use `pa issue ask ISSUE "Question"`; a comment
+If work needs a human decision, use `ask_question` with the issue key and question; a comment
 does not block selection. Do not answer your own question. Record progress and
 release your own claim when leaving unfinished work. Stop with this issue;
-do not claim a replacement. Use the installed CLI's help for uncertain flags.
+do not claim a replacement.
 
 Respect the project's definition of delivered. If implementation and checks
-already satisfy it, use `pa issue close ISSUE --done --result-file -`. If done
-requires merge, record progress and use `pa issue review ISSUE --result-file -`
+already satisfy it, use `close_issue` with the key, `status: done` and a Markdown `result`. If done
+requires merge, record progress and use `review_issue` with the key and result
 for handoff, or maintain the claim while actively delivering it. Do not mark a
 local commit done. Required human review remains a human decision.
 

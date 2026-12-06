@@ -13,25 +13,26 @@ human approvals. Never force-push, bypass protections or disable checks.
 
 ## Establish the scope and goal
 
-Before any other `pa` command, run `pa me`. Continue only for an agent identity;
-otherwise report the mismatch and stop. Resolve the project from the working
-repository or the user request; ask if neither supplies it. Pass
-`--project PROJECT` explicitly to subsequent commands. Read
-`pa project view PROJECT --json`, repository instructions, relevant architecture
-decisions and the current git status, branch and remotes. Preserve unrelated
-work. Default to the current checkout's repository filter; work across
-repositories only when the user requested that scope and the needed checkouts
-are available.
+Call `read_me` on the connected planaffe server and check that `kind` is
+`agent`. Use the project named by the user or the `project` entry in the
+checkout's root `.planaffe` file. Ask for the project key if neither supplies
+it. Call `read_project` with that key and read its instructions. Pass the
+project explicitly to scoped tools (`project` or `key` as advertised by
+`tools/list`). A missing project must never widen a query.
+Read repository instructions, architecture decisions, git status, branch and
+remotes. Confirm the checkout can deliver the requested work. Use its optional
+`repo` value from `.planaffe` on every preview and take. If the checkout has
+no repo entry, check that project-wide selection fits this repository before
+claiming. Supply a fresh `idempotency_key` for each intended write and reuse
+that key with identical arguments when retrying a lost response.
 
-Preview with `pa next --ready --epic none --json` in the selected repository
-scope. This is the authoritative workable set and order. `--ready` is required
-even when project triage is off. `--epic none` must be accepted by the installed
-CLI and server; if either rejects it, stop and report the version limitation.
-Never claim from an unfiltered `next` call. Read every page of
-`pa issue list --epic none --ready --status todo --status in_progress --status review --limit 200 --json`,
-following `has_more` and `next_cursor` with `--cursor`. The list reveals claims,
+Preview with `preview_next` using the project key, `ready: true`, `epic: "none"`
+and repository scope. Use the same filters for every `take_next` call. Read all
+pages of `list_issues` with the project, `epic: "none"`, `ready: true`,
+`status: ["todo","in_progress","review"]` and `limit: 200`, passing
+`next_cursor` as `cursor` while `has_more` is true. The list reveals claims,
 reviews and blockers; its `ready` flag alone does not establish workability.
-Unlike `next`, issue list has no repository filter. Interpret its labels under
+Unlike `preview_next`, issue list has no repository filter. Interpret its labels under
 the project's `repo` label group: an issue without a repo-group label belongs
 to the current checkout's scope too.
 Do not include issues attached to an epic, parked in backlog, or with
@@ -39,7 +40,7 @@ Do not include issues attached to an epic, parked in backlog, or with
 scope before starting, so a resumed run does not repeat delivered work.
 Announce the initial scope and the completion condition. If no issue is
 workable and there is no matching delivery to finish, explain what the scoped
-list and `next` reasons show and stop without claiming or creating an empty
+list and `preview_next` reasons show and stop without claiming or creating an empty
 goal.
 
 Inspect the active goal and call the harness's `create_goal` facility once if
@@ -54,14 +55,13 @@ branch or a short-lived branch targeting the normal integration branch.
 
 ## Implement the queue
 
-Take one issue at a time with `pa next --claim --ready --epic none --json`,
-preserving the repository filter. Read `pa issue view ISSUE --json` before
+Take one issue at a time with `take_next` with the project key, `ready: true` and `epic: "none"`,
+preserving the repository filter. Read `read_issue` with the issue key before
 editing and verify it still has no epic and remains ready. If its scope changed,
 reconcile and release your claim without implementing it. Claim only work about
 to begin and never take over another holder's claim. Renew a long-running claim
-with `pa issue claim ISSUE`; on claim loss, stop writing and reconcile
-ownership. Use the installed CLI's help for
-uncertain flags.
+with `claim_issue` on the same key; on claim loss, stop writing and reconcile
+ownership.
 
 Implement the issue's acceptance criteria, run appropriate checks and make one
 focused commit for that issue's changes. Do not make empty commits or fold
@@ -71,22 +71,21 @@ result or a non-blocking comment. Keep internal issue keys and contents out of
 public branch names, commits and request descriptions unless the user
 explicitly asks to publish them.
 
-When work cannot continue without a decision, use `pa issue ask ISSUE
-"Question"`. A comment does not block selection. Do not answer your own
+When work cannot continue without a decision, use `ask_question` with the issue key and question. A comment does not block selection. Do not answer your own
 question. Continue with other workable standalone issues when possible. If
-leaving unfinished work, record its state and use `pa issue release ISSUE` for
+leaving unfinished work, record its state and use `release_issue` with the issue key for
 your own claim. Never release somebody else's claim.
 
 Use the project's definition of delivered. When implementation and validation
-already satisfy it, use `pa issue close ISSUE --done --result-file -`. If done
-requires merge, record progress and use `pa issue review ISSUE --result-file -`
+already satisfy it, use `close_issue` with the key, `status: done` and a Markdown `result`. If done
+requires merge, record progress and use `review_issue` with the key and result
 for handoff, or maintain the claim while actively delivering it; do not call a
 local commit done. A required human review remains a human decision. Review
 does not unblock dependent issues. Where a dependency needs acceptance before
 the next issue becomes workable, merge the completed slice and obtain the
 required acceptance before continuing.
 
-Repeat the scoped `next --claim` until it returns exit 8. Exit 8 means nothing
+Repeat the scoped `take_next` until the response contains `issue: null`. This means nothing
 is currently workable, not that every ready standalone issue is delivered.
 Inspect the complete scoped list for questions, claims, review, blockers and
 repository labels. Do not clear blockers, broaden scope or cancel issues to
@@ -110,7 +109,7 @@ preserve the work and name the remaining action without repeatedly retrying a
 denied operation.
 
 After merge, reconcile issue results and close delivered issues under the
-project's rules. Recheck the scoped ready standalone list and `next` preview;
+project's rules. Recheck the scoped ready standalone list and `preview_next` preview;
 distinguish delivered work from issues still blocked, claimed by others or in
 review. Complete the goal only when every issue taken in this run is delivered
 and accepted, the work is merged, and no scoped ready standalone issue remains

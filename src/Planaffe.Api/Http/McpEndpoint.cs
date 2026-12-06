@@ -126,7 +126,7 @@ public static class McpEndpoint
                 ? Results.StatusCode(StatusCodes.Status202Accepted)
                 : Error(id, -32600, "This method requires a request id.");
 
-        var name = String(parameters, method == "resources/read" ? "uri" : "name");
+        var name = String(parameters, method is "resources/read" or "skills/get" ? "uri" : "name");
         if ((!legacy || headers.ContainsKey("Mcp-Name")) && method is ("tools/call" or "resources/read" or "prompts/get")
             && (name is null || !MatchesName(headers, name)))
             return Error(id, -32020, "Mcp-Name must match the name or URI in the request.");
@@ -140,15 +140,35 @@ public static class McpEndpoint
                     || Field(parameters, "capabilities").ValueKind != JsonValueKind.Object
                     || Field(parameters, "clientInfo").ValueKind != JsonValueKind.Object)
                     return Error(id, -32602, "Expected protocolVersion, capabilities and clientInfo.");
-                result = new() { ["protocolVersion"] = Legacy, ["capabilities"] = Capabilities(), ["serverInfo"] = serverInfo };
+                result = new() { ["protocolVersion"] = Legacy, ["capabilities"] = Capabilities(legacy: true), ["serverInfo"] = serverInfo };
                 break;
             case "server/discover" when !legacy:
                 result = new()
                 {
                     ["supportedVersions"] = new JsonArray(Modern, Legacy),
-                    ["capabilities"] = Capabilities(),
+                    ["capabilities"] = Capabilities(legacy: false),
                     ["_meta"] = new JsonObject { [Prefix + "serverInfo"] = serverInfo },
                 };
+                break;
+            case "skills/list" when !legacy:
+            case "resources/list":
+            case "resources/templates/list":
+                if (Field(parameters, "cursor").ValueKind != JsonValueKind.Undefined)
+                    return Error(id, -32602, "The resource and skill catalogs have one page.");
+                result = method switch
+                {
+                    "skills/list" => new() { ["skills"] = new JsonArray(McpSkill.Catalog.Values.Select(s => s.Entry()).ToArray()) },
+                    "resources/list" => new() { ["resources"] = new JsonArray(McpSkill.Catalog.Values.Select(s => s.Resource()).ToArray()) },
+                    _ => new() { ["resourceTemplates"] = new JsonArray() },
+                };
+                break;
+            case "skills/get" when !legacy:
+            case "resources/read":
+                if (name is null || !McpSkill.Catalog.TryGetValue(name, out var skill))
+                    return Error(id, -32602, "Unknown skill URI.");
+                result = method == "skills/get"
+                    ? new() { ["skill"] = skill.Entry() }
+                    : new() { ["contents"] = new JsonArray(skill.Content()) };
                 break;
             case "tools/list":
                 if (Field(parameters, "cursor").ValueKind != JsonValueKind.Undefined)
@@ -173,7 +193,8 @@ public static class McpEndpoint
         if (!legacy)
         {
             result["resultType"] = "complete";
-            if (method is "server/discover" or "tools/list")
+            if (method is "server/discover" or "tools/list" or "skills/list" or "skills/get"
+                or "resources/list" or "resources/read" or "resources/templates/list")
             {
                 result["ttlMs"] = 60000;
                 result["cacheScope"] = "private";
@@ -182,7 +203,12 @@ public static class McpEndpoint
         return Results.Json(new { jsonrpc = "2.0", id = id.Clone(), result }, Wire);
     }
 
-    private static JsonObject Capabilities() => new() { ["tools"] = new JsonObject() };
+    private static JsonObject Capabilities(bool legacy)
+    {
+        var capabilities = new JsonObject { ["tools"] = new JsonObject(), ["resources"] = new JsonObject() };
+        if (!legacy) capabilities["extensions"] = new JsonObject { [McpSkill.Extension] = new JsonObject() };
+        return capabilities;
+    }
 
     private static bool Matches(IHeaderDictionary headers, string key, string value) =>
         headers.TryGetValue(key, out var actual) && actual.Count == 1 && actual[0] == value;

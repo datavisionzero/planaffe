@@ -66,13 +66,43 @@ Clients using revision `2026-07-28` can start with `server/discover` or call
 a tool directly. Clients using `2025-11-25` start with `initialize`. The
 server answers with JSON and holds no protocol sessions. A browser-originated
 request must come from the configured public origin. Local CLI operations
-such as keychain login, skill installation and project-file setup belong to
+such as keychain login and project-file setup belong to
 the machine running the CLI. Human and administrator operations remain in
 the web application and CLI.
 
 The wire protocol and discovery rules follow the
 [MCP specification](https://modelcontextprotocol.io/specification/2026-07-28)
 and its [authorization model](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization).
+
+## Discover and use agent skills
+
+After authorization, a client on revision `2026-07-28` discovers
+`resources` and `io.modelcontextprotocol/skills` in `server/discover`.
+Call `skills/list` to see the six workflows. For a first read-only run,
+select `planaffe-project-overview` and name a project. Its manifest is
+available from `skills/get` and its Markdown from `resources/read`, both
+with `uri: "skill://planaffe-project-overview/SKILL.md"`. Each manifest
+includes the byte size and SHA-256 digest of the shipped file. Clients on
+revision `2025-11-25` can list and read the files as ordinary resources.
+See the [workflows and local loading option](skills.md) and the official
+[Skills extension](https://skills.extensions.modelcontextprotocol.io/specification/beta/skills).
+
+A remote connection has no checkout context. Read the local `.planaffe` or
+use the project key the user supplies. Pass its optional repository label in
+`repo` on `preview_next` and `take_next` during repository-scoped delivery.
+Omit that filter for a whole-project overview. Code changes, checks, Git and
+forge operations run in the agent's own environment.
+
+## CLI workflows over MCP
+
+| Workflow | MCP operations |
+| --- | --- |
+| Identity, project context and queue | `read_me`, `read_project`, `list_workspaces`, `read_standing`, `list_needs_you`, `preview_next`, `take_next` |
+| Plan and deliver | Create related issues with `create_issues`. Use the issue, claim, blocker, question, comment, epic, label and release tools from `tools/list`. |
+| Project cycles | `list_cycles`, `read_cycle`, `create_cycle`, `assign_cycle`, `start_cycle`, `finish_cycle`. Supply the project in `key`. To unplan issues, send `cycle: null` to `assign_cycle`. |
+| Knowledge | List accessible spaces, search, then read or change pages by their space and path. |
+| Assemble a project export | Read the version, project, labels and releases. Page through epics with `status: all` and issues with all six statuses. Read each epic, release and issue in full and include each issue's history. The caller writes the resulting document locally. |
+| Sign in or disconnect | Use the MCP client's OAuth connection settings. Personal inbox, user credentials, and administration use the human identity in the web interface or CLI. |
 
 ## Existing external OAuth deployments
 

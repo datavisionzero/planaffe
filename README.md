@@ -1,7 +1,7 @@
 # planaffe
 
 A lean, self-hosted issue tracker for software development in the agentic age.
-Humans work in a web interface. Agents use the CLI or a remote MCP connection
+Humans work in a web interface. Agents connect over MCP
 to take the next workable issue and claim it in one atomic operation.
 
 It is opinionated on purpose: few fields, one fixed workflow, no configuration.
@@ -39,7 +39,7 @@ are standing:
   its project switcher, command palette and shortcuts, the shared issue list
   with its filters in the URL, the issue, epic and release screens, needs-you,
   labels, and the three administration areas. Bulk changes, export and the
-  waiting operations stay with the CLI on purpose.
+  waiting operations are available through the programmatic interfaces.
 
 The console signs in through a browser: `pa login` runs the device-code flow —
 a short code in the terminal, confirmed in a browser on any machine — and keeps
@@ -98,8 +98,8 @@ Six optional [agent skills](docs/skills.md) cover a read-only project overview
 with a next-step recommendation, planning an epic into issues, answering open
 questions together with a user, and delivery through implementation, commits
 and merge — of a whole epic, of the next workable issue, or of the ready issues
-that belong to no epic. Install them into the agent working on your project;
-the skill folders are versioned here alongside the CLI.
+that belong to no epic. Compatible MCP clients discover them from the connected
+instance. The workflows use the instance's tools directly.
 
 ## Working on it
 

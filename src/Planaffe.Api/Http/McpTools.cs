@@ -18,8 +18,9 @@ public sealed class McpTools
     // Review additions individually. A new endpoint, especially one that issues
     // credentials or manages access, never becomes a tool by being registered.
     private const string Operations = """
-        ReadVersion ReadMe ReportAgentMetadata
+        ReadVersion ReadInstanceTitle ReadMe ReportAgentMetadata
         ListProjects ReadProject ListWorkspaces ListProjectGroups ReadStanding PreviewNext TakeNext ListNeedsYou
+        ListCycles ReadCycle CreateCycle AssignCycle StartCycle FinishCycle
         ListLabels CreateLabel ChangeLabel DeleteLabel RestoreLabel
         CreateIssues ListIssues ReadIssue ChangeIssue ChangeIssues DeleteIssue DeleteIssues RestoreIssue
         AddIssueLabel RemoveIssueLabel AddBlocker RemoveBlocker ClaimIssue ReleaseIssue CloseIssue ReviewIssue ReopenIssue
@@ -179,7 +180,16 @@ public sealed class McpTools
             Description = new JsonObject
             {
                 ["name"] = name,
-                ["description"] = (string?)operation["summary"] ?? "List the visible workspaces.",
+                ["description"] = (string?)operation["summary"] ?? id switch
+                {
+                    "ListCycles" => "List the cycles in a project.",
+                    "ReadCycle" => "Read a project cycle and its issues.",
+                    "CreateCycle" => "Plan a cycle with a name and a date range.",
+                    "AssignCycle" => "Assign issues to a cycle or unplan them with a null cycle.",
+                    "StartCycle" => "Start a planned cycle.",
+                    "FinishCycle" => "Finish a cycle, carrying or unplanning every unfinished issue.",
+                    _ => "List the visible workspaces.",
+                },
                 ["inputSchema"] = inputSchema,
                 ["annotations"] = new JsonObject { ["readOnlyHint"] = method == "GET", ["openWorldHint"] = false },
             };
@@ -277,6 +287,9 @@ public sealed class McpTools
                 shape["additionalProperties"] = false;
                 string[] required = name switch
                 {
+                    "CreateCycleRequest" => ["name", "start_date", "end_date"],
+                    "AssignCycleRequest" => ["cycle", "issues"],
+                    "FinishCycleRequest" => ["carry", "unplan"],
                     "CreateIssuesRequest" => ["project", "issues"],
                     "NewIssue" => ["title"],
                     "ChangeIssuesRequest" => ["keys", "changes"],

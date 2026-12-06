@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -48,7 +49,59 @@ public sealed class McpProtocolTests : IAsyncLifetime
         Assert.Equal("complete", result.GetProperty("resultType").GetString());
         Assert.Contains(Modern, result.GetProperty("supportedVersions").EnumerateArray().Select(v => v.GetString()));
         Assert.True(result.GetProperty("capabilities").TryGetProperty("tools", out _));
+        var capabilities = result.GetProperty("capabilities");
+        Assert.True(capabilities.TryGetProperty("resources", out _));
+        Assert.True(capabilities.GetProperty("extensions").TryGetProperty("io.modelcontextprotocol/skills", out _));
         Assert.False(response.Headers.Contains("Mcp-Session-Id"));
+    }
+
+    [Fact]
+    public async Task Every_listed_skill_has_a_verifiable_manifest_and_readable_resource()
+    {
+        async Task<JsonElement> Call(string method, string? uri = null)
+        {
+            using var request = Request(method, uri: uri);
+            using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+            response.EnsureSuccessStatusCode();
+            var result = (await Read(response)).GetProperty("result");
+            Assert.Equal("complete", result.GetProperty("resultType").GetString());
+            Assert.True(result.GetProperty("ttlMs").GetInt32() >= 0);
+            return result;
+        }
+
+        var resources = (await Call("resources/list")).GetProperty("resources").EnumerateArray()
+            .Select(r => r.GetProperty("uri").GetString()).ToHashSet();
+        var skills = (await Call("skills/list")).GetProperty("skills");
+        Assert.Equal(6, skills.GetArrayLength());
+        foreach (var entry in skills.EnumerateArray())
+        {
+            var uri = entry.GetProperty("uri").GetString()!;
+            Assert.True(resources.Remove(uri));
+            Assert.True(JsonElement.DeepEquals(entry, (await Call("skills/get", uri)).GetProperty("skill")));
+            var content = Assert.Single((await Call("resources/read", uri)).GetProperty("contents").EnumerateArray());
+            Assert.Equal(uri, content.GetProperty("uri").GetString());
+            var text = content.GetProperty("text").GetString()!;
+            var bytes = Encoding.UTF8.GetBytes(text);
+            var file = Assert.Single(entry.GetProperty("resources").EnumerateArray());
+            Assert.Equal(uri, file.GetProperty("uri").GetString());
+            Assert.Equal(bytes.Length, file.GetProperty("size").GetInt32());
+            Assert.Equal("sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes)), file.GetProperty("digest").GetString());
+            Assert.Contains("name: " + entry.GetProperty("frontmatter").GetProperty("name").GetString(), text);
+            Assert.Contains("description: " + entry.GetProperty("frontmatter").GetProperty("description").GetString(), text);
+            Assert.Contains("read_me", text);
+            Assert.DoesNotContain("`pa ", text);
+        }
+        Assert.Empty(resources);
+    }
+
+    [Theory]
+    [InlineData("skills/get")]
+    [InlineData("resources/read")]
+    public async Task Only_shipped_skill_URIs_can_be_read(string method)
+    {
+        using var request = Request(method, uri: "skill://unknown/SKILL.md");
+        using var response = await _client.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(-32602, (await Read(response)).GetProperty("error").GetProperty("code").GetInt32());
     }
 
     [Theory]
@@ -109,25 +162,29 @@ public sealed class McpProtocolTests : IAsyncLifetime
         Assert.Empty(await accepted.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
-    private static HttpRequestMessage Request(string method, string version = Modern)
+    private static HttpRequestMessage Request(string method, string version = Modern, string? uri = null)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
         request.Headers.Add("Accept", "application/json, text/event-stream");
         request.Headers.Add("Mcp-Method", method);
         request.Headers.Add("MCP-Protocol-Version", version);
+        var parameters = new Dictionary<string, object>
+        {
+            ["_meta"] = new Dictionary<string, object>
+            {
+                ["io.modelcontextprotocol/protocolVersion"] = version,
+                ["io.modelcontextprotocol/clientInfo"] = new { name = "test", version = "1" },
+                ["io.modelcontextprotocol/clientCapabilities"] = new { },
+            },
+        };
+        if (uri is not null) parameters["uri"] = uri;
+        if (method == "resources/read") request.Headers.Add("Mcp-Name", uri);
         request.Content = new StringContent(JsonSerializer.Serialize(new
         {
             jsonrpc = "2.0",
             id = "1",
             method,
-            @params = new
-            {
-                _meta = new Dictionary<string, object>
-                {
-                    ["io.modelcontextprotocol/protocolVersion"] = version,
-                    ["io.modelcontextprotocol/clientCapabilities"] = new { },
-                },
-            },
+            @params = parameters,
         }), Encoding.UTF8, "application/json");
         return request;
     }

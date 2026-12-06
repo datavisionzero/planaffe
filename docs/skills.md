@@ -1,16 +1,15 @@
 # Agent skills
 
-planaffe ships six optional skills for agents working in repositories whose
-issues live in planaffe. Each is a self-contained folder under [`skills/`](../skills),
-versioned with the CLI. They require `pa` configured for an agent identity and
-the target project. They do not install the CLI or provision credentials.
+Connect your agent to the instance's [MCP endpoint](mcp.md). Clients supporting
+the MCP Skills extension discover these six workflows on the connection. Each
+uses the tools of the same instance and runs under its delegated agent identity.
 
 | Skill | Outcome | Default selection |
 |---|---|---|
 | [`planaffe-project-overview`](../skills/planaffe-project-overview/SKILL.md) | Summarize unfinished work, questions and progress, and recommend a next step without changing anything | Current project, across all epics and repository labels |
 | [`planaffe-plan-epic`](../skills/planaffe-plan-epic/SKILL.md) | Create implementable issues with acceptance criteria and blockers | Oldest open epic with zero issues, counting done and canceled issues too |
 | [`planaffe-answer-questions`](../skills/planaffe-answer-questions/SKILL.md) | Discuss options with the user and save their answers | All open questions in the current project, across all epics |
-| [`planaffe-deliver-epic`](../skills/planaffe-deliver-epic/SKILL.md) | Implement, check, commit, push and merge an epic | Epic of the first workable issue in `pa next` order belonging to an open epic |
+| [`planaffe-deliver-epic`](../skills/planaffe-deliver-epic/SKILL.md) | Implement, check, commit, push and merge an epic | Epic of the first workable issue in `preview_next` order belonging to an open epic |
 | [`planaffe-deliver-next-issue`](../skills/planaffe-deliver-next-issue/SKILL.md) | Deliver exactly one issue as one goal through commit, push and verified merge | First workable issue in the current repository, with or without an epic |
 | [`planaffe-deliver-standalone-issues`](../skills/planaffe-deliver-standalone-issues/SKILL.md) | Deliver ready, workable issues without an epic as one goal, with a commit per implemented issue and a verified merge | Current project's eligible standalone queue in the current repository |
 
@@ -19,36 +18,14 @@ backlog. Their instructions contain no instance addresses, credentials or
 private project data. A project must be resolved before any selection; missing
 configuration never means permission to process the entire instance.
 
-## Install
+## Clients with local skill loading
 
-For Codex, ask the built-in skill installer to install the six folders from
-this repository:
-
-```text
-Use $skill-installer to install these skills from datavisionzero/planaffe:
-skills/planaffe-project-overview
-skills/planaffe-plan-epic
-skills/planaffe-answer-questions
-skills/planaffe-deliver-epic
-skills/planaffe-deliver-next-issue
-skills/planaffe-deliver-standalone-issues
-```
-
-Alternatively, copy the desired skill folders from a trusted checkout into the
-agent's skill directory. For repository-scoped Codex use, the resulting paths
-are `.agents/skills/planaffe-project-overview/SKILL.md`,
-`.agents/skills/planaffe-plan-epic/SKILL.md`,
-`.agents/skills/planaffe-answer-questions/SKILL.md`,
-`.agents/skills/planaffe-deliver-epic/SKILL.md`,
-`.agents/skills/planaffe-deliver-next-issue/SKILL.md` and
-`.agents/skills/planaffe-deliver-standalone-issues/SKILL.md`. Copy the folder,
-not just its contents. Other harnesses can use their own supported skill installation path;
-the workflows use the CLI and ordinary Markdown instructions.
-
-Install from the same tag or commit as the CLI when pinning versions. Before
-updating, compare any locally customized copy rather than overwriting it. These
-folders are the distribution source; cloning planaffe alone does not install
-them into a user's agent. No plugin or separate installer is required.
+If the host can call MCP tools but loads skills only from disk, install the
+desired [skill folders](../skills) from the tag matching the running instance
+into the host's supported skill directory. For example, repository-scoped
+Codex skills live in `.agents/skills/<name>/SKILL.md`. These copies use the
+same MCP connection. Previous releases through v0.20.0 provide CLI-based
+copies for existing CLI-only setups.
 
 ## Use
 
@@ -92,21 +69,19 @@ access or approvals are reported rather than bypassed.
 
 Standalone issue delivery follows the same publication and verification path
 for the current repository's ready, workable issues without an epic. It uses
-`pa next --ready --epic none` for selection and atomically claims one issue at
+`preview_next` with `ready: true` and `epic: "none"` for selection and atomically claims one issue at
 a time. A ticket with an epic never enters this run. The agent makes a focused
 commit for each implemented issue and stops when the scoped queue is empty,
 then verifies the merge and reconciles issue status.
 
-Single-issue delivery calls `pa next --claim` once, without an epic filter, to
+Single-issue delivery calls `take_next` once, without an epic filter, to
 select and claim the highest-ranked workable issue in the current repository.
 The issue may belong to an epic or stand alone. The agent creates one goal for
 that issue and follows its commit and request through actual merge and issue
 acceptance. It does not claim another issue during the run.
 
-The epic and standalone queue skills use the harness's goal facility when
-available; otherwise they report the limitation and track progress explicitly.
-The single-issue skill requires a goal and stops before claiming when the
-harness cannot create one. An existing unrelated goal is never replaced.
+Delivery skills use the harness's goal facility when available and track the
+objective explicitly otherwise. An existing unrelated goal is never replaced.
 
 Internal issue keys, questions and descriptions are not automatically copied
 into public commits or pull requests. The agent records decisions and results

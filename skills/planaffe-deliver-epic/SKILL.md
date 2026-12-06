@@ -13,26 +13,29 @@ approvals. Never force-push, bypass protections or turn off required checks.
 
 ## Select the scope and goal
 
-Before any other `pa` command, run `pa me`. Continue only for an agent identity;
-otherwise report the mismatch and stop. Resolve the project from the working
-repository or user request; ask if neither supplies it. Use
-`--project PROJECT` explicitly for subsequent commands. Read
-`pa project view PROJECT --json`, repository instructions, the relevant
-architecture decisions and the current git status, branch and remotes.
+Call `read_me` on the connected planaffe server and check that `kind` is
+`agent`. Use the project named by the user or the `project` entry in the
+checkout's root `.planaffe` file. Ask for the project key if neither supplies
+it. Call `read_project` with that key and read its instructions. Pass the
+project explicitly to scoped tools (`project` or `key` as advertised by
+`tools/list`). A missing project must never widen a query.
+Read repository instructions, architecture decisions, git status, branch and
+remotes. Confirm the checkout can deliver the requested work. Use its optional
+`repo` value from `.planaffe` on every preview and take. If the checkout has
+no repo entry, check that project-wide selection fits this repository before
+claiming. Supply a fresh `idempotency_key` for each intended write and reuse
+that key with identical arguments when retrying a lost response.
 
-With an epic key, read `pa epic view EPIC --json` and verify its project.
-Without one, read `pa next --json` without claiming, preserve its ordering and
-choose the epic of the first workable issue that belongs to an open epic.
-Skip issues without an epic and closed epics. The current CLI preview is limited
-and has no cursor. If it has `has_more: true` but contains no eligible epic,
-report that selection is inconclusive and ask for an epic key; do not claim
-unrelated issues to advance the preview or say that no candidate exists.
-If an exhaustive preview has no candidate, explain the returned reasons and
-stop; do not create or select an empty epic instead.
+With an epic key, read `read_epic` with the epic key and verify its project.
+Without one, call `preview_next` with the project key and repository scope.
+Follow `next_cursor` using `cursor` while `has_more` is true. Preserve server
+order and select the first issue belonging to an open epic, checking
+`read_epic` as needed. If all pages yield no eligible epic, report the
+returned reasons and stop. A failed page makes selection inconclusive.
 An explicitly selected closed epic needs a user decision before reopening.
 
-Read all pages of `pa issue list --epic EPIC --limit 200 --json`, with no status
-filter. Follow `has_more` and `next_cursor` through `--cursor`. Inspect full
+Read all pages of `list_issues` with the project, epic key and `limit: 200`, with no status
+filter. Follow `has_more` and `next_cursor` through `cursor`. Inspect full
 issues as needed, including completed results, reviews and blockers. Announce
 the selected epic and the completion condition.
 
@@ -52,11 +55,11 @@ call the whole epic complete while work in another repository remains.
 
 ## Implement one issue at a time
 
-Take the next issue with `pa next --claim --epic EPIC --json`, preserving the
-repository filter. Read `pa issue view ISSUE --json` before editing. Claim only
+Take the next issue with `take_next` with the project key and `epic`, preserving the
+repository filter. Read `read_issue` with the issue key before editing. Claim only
 work about to begin; do not take over someone else's claim. Maintain the claim
-during long work with `pa issue claim ISSUE`; on claim loss, stop writing and
-reconcile ownership. Use the installed CLI's help for uncertain flags.
+during long work with `claim_issue` on the same key; on claim loss, stop writing and
+reconcile ownership.
 
 Implement the acceptance criteria, run appropriate checks and preferably make
 one focused commit per issue. Do not create empty commits or include unrelated
@@ -65,23 +68,23 @@ issue result or a non-blocking comment. Internal issue keys and content stay
 out of public branch names, commits and request descriptions unless the user
 explicitly wants them published.
 
-When blocked on a human decision, use `pa issue ask ISSUE "Question"`. A comment
+When blocked on a human decision, use `ask_question` with the issue key and question. A comment
 does not block selection. Do not answer your own question without the user's
 decision. Continue other workable issues within the epic where possible. If
 leaving unfinished work, record its state and release its claim with
-`pa issue release ISSUE`. Never release a claim owned by someone else.
+`release_issue` with the issue key. Never release a claim owned by someone else.
 
 Respect the project's definition of delivered. If implementation and validation
-satisfy it, use `pa issue close ISSUE --done --result-file -`. Where review is
+satisfy it, use `close_issue` with the key, `status: done` and a Markdown `result`. Where review is
 required, this lands in `review` and requires a human; never impersonate one.
 If delivery requires merge, do not mark a local commit done. Record progress
-and use `pa issue review ISSUE --result-file -` for handoff until merge, or keep
+and use `review_issue` with the key and result for handoff until merge, or keep
 the claim while actively working toward delivery. Review is not done and does
 not unblock dependent issues. If this prevents further progress, merge a
 completed slice and obtain required acceptance before continuing; explain why
 the preferred single final push must give way to the project's delivery rule.
 
-Exit 8 from `next` means no issue is workable, not that the epic is finished.
+An `issue: null` reply from `take_next` means no issue is workable, not that the epic is finished.
 Inspect the complete epic membership: open questions, review, claims, parked
 issues, repo labels and external blockers can all explain an empty selection.
 Do not remove blockers, broaden repository scope or cancel work to force
@@ -108,8 +111,8 @@ After merge, reconcile issue results and close delivered issues according to
 the project rules. Refresh the epic and verify every intended acceptance
 criterion, including any issues added during the run. Respect canceled scope
 as an explicit decision, never as proof it was implemented. Only close the epic
-with `pa epic close EPIC` once all required work is delivered and accepted; do
-not use `--cancel-open` or `--park-open` to hide unfinished work.
+with `close_epic` with the epic key once all required work is delivered and accepted; do
+not use cancellation or parking to hide unfinished work.
 
 Complete the goal only when that completion condition holds. Report the request
 URL, merge commit, validation and final epic state, or the specific outstanding

@@ -41,9 +41,9 @@ planaffe/
 │  ├─ mcp.md                  connecting remote MCP clients and configuring OAuth
 │  ├─ cli.md                  pa: configuration, exit codes, verbs
 │  ├─ agents-md.md            the AGENTS.md block a user copies into their own repository
-│  ├─ skills.md               installing and using the optional product skills
+│  ├─ skills.md               discovering and using the product skills
 │  └─ api/openapi.json        the HTTP contract, checked in
-├─ skills/                    self-contained agent workflows distributed with the CLI
+├─ skills/                    single-file MCP workflows embedded in the API assembly
 │  ├─ planaffe-project-overview/
 │  ├─ planaffe-plan-epic/
 │  ├─ planaffe-answer-questions/

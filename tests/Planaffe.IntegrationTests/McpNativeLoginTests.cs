@@ -116,6 +116,14 @@ public sealed class McpNativeLoginTests(PostgresFixture postgres)
         var result = (await me.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("result");
         var identity = JsonSerializer.Deserialize<JsonElement>(result.GetProperty("content")[0].GetProperty("text").GetString()!);
         Assert.Equal("agent", identity.GetProperty("kind").GetString());
+        using var project = await browser.PostAsJsonAsync("/projects", new { key = "PLAN", name = "Plan" }, Ct);
+        project.EnsureSuccessStatusCode();
+        using var issue = await browser.PostAsJsonAsync("/issues", new { project = "PLAN", issues = new[] { new { title = "An open issue" } } }, Ct);
+        issue.EnsureSuccessStatusCode();
+        app.DefaultRequestHeaders.Remove("MCP-Protocol-Version");
+        app.DefaultRequestHeaders.Add("MCP-Protocol-Version", "2026-07-28");
+        await ReadProjectOverview(app);
+
         using var rest = await app.GetAsync("/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, rest.StatusCode);
         app.DefaultRequestHeaders.Authorization = null;
@@ -129,5 +137,48 @@ public sealed class McpNativeLoginTests(PostgresFixture postgres)
         app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         using var denied = await app.PostAsync("/mcp", null, Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+    }
+
+    private static async Task ReadProjectOverview(HttpClient client)
+    {
+        async Task<JsonElement> Call(string method, Dictionary<string, object> parameters, string? name = null)
+        {
+            parameters["_meta"] = new Dictionary<string, object>
+            {
+                ["io.modelcontextprotocol/protocolVersion"] = "2026-07-28",
+                ["io.modelcontextprotocol/clientInfo"] = new { name = "overview", version = "1" },
+                ["io.modelcontextprotocol/clientCapabilities"] = new { },
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/mcp");
+            request.Headers.Add("Mcp-Method", method);
+            if (name is not null) request.Headers.Add("Mcp-Name", name);
+            request.Content = JsonContent.Create(new { jsonrpc = "2.0", id = 1, method, @params = parameters });
+            using var response = await client.SendAsync(request, Ct);
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+            Assert.True(body.TryGetProperty("result", out var result), body.ToString());
+            return result;
+        }
+
+        var skills = (await Call("skills/list", [])).GetProperty("skills");
+        var entry = Assert.Single(skills.EnumerateArray(), s => s.GetProperty("frontmatter").GetProperty("name").GetString() == "planaffe-project-overview");
+        var uri = entry.GetProperty("uri").GetString()!;
+        var resource = await Call("resources/read", new() { ["uri"] = uri }, uri);
+        var instructions = resource.GetProperty("contents")[0].GetProperty("text").GetString()!;
+
+        async Task<JsonElement> Tool(string name, object args)
+        {
+            Assert.Contains(name, instructions);
+            var result = await Call("tools/call", new() { ["name"] = name, ["arguments"] = args }, name);
+            Assert.False(result.GetProperty("isError").GetBoolean(), result.ToString());
+            return JsonSerializer.Deserialize<JsonElement>(result.GetProperty("content")[0].GetProperty("text").GetString()!);
+        }
+        Assert.Equal("agent", (await Tool("read_me", new { })).GetProperty("kind").GetString());
+        Assert.Equal("PLAN", (await Tool("read_project", new { key = "PLAN" })).GetProperty("key").GetString());
+        var issues = await Tool("list_issues", new { project = "PLAN", status = new[] { "backlog", "todo", "in_progress", "review" }, limit = 200 });
+        Assert.Equal("PLAN-1", Assert.Single(issues.GetProperty("items").EnumerateArray()).GetProperty("key").GetString());
+        await Tool("list_epics", new { project = "PLAN", status = "open", limit = 200 });
+        await Tool("list_questions", new { project = "PLAN", open = true, limit = 200 });
+        await Tool("list_needs_you", new { key = "PLAN", limit = 200 });
+        await Tool("preview_next", new { key = "PLAN", limit = 200 });
     }
 }

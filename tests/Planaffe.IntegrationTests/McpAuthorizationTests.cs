@@ -114,6 +114,23 @@ public sealed class McpAuthorizationTests(PostgresFixture postgres)
         var created = await owner.GetFromJsonAsync<JsonElement>("/issues/ONE-1", Ct);
         Assert.Equal(agentId, created.GetProperty("author").GetProperty("id").GetGuid());
 
+        using var cycle = await Rpc(client, "create_cycle", new { key = "ONE", name = "First", start_date = "2026-01-01", end_date = "2026-01-14" });
+        var id = JsonSerializer.Deserialize<JsonElement>(await ToolText(cycle)).GetProperty("id").GetGuid();
+        using var cycles = await Rpc(client, "list_cycles", new { key = "ONE" });
+        Assert.Contains(id.ToString(), await ToolText(cycles));
+        using var inaccessible = await Rpc(client, "list_cycles", new { key = "TWO" });
+        Assert.True((await inaccessible.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("result").GetProperty("isError").GetBoolean());
+        using var assign = await Rpc(client, "assign_cycle", new { key = "ONE", cycle = id, issues = new[] { "ONE-1" } });
+        await ToolText(assign);
+        using var start = await Rpc(client, "start_cycle", new { key = "ONE", id });
+        await ToolText(start);
+        using var finish = await Rpc(client, "finish_cycle", new { key = "ONE", id, carry = Array.Empty<string>(), unplan = new[] { "ONE-1" } });
+        await ToolText(finish);
+        using var detail = await Rpc(client, "read_cycle", new { key = "ONE", id });
+        Assert.Equal("finished", JsonSerializer.Deserialize<JsonElement>(await ToolText(detail)).GetProperty("cycle").GetProperty("status").GetString());
+
+        await PlanAndDeliverThroughTools(client);
+
         introspection.Claims["scope"] = "elsewhere";
         using var scope = await Rpc(client);
         Assert.Equal(HttpStatusCode.Forbidden, scope.StatusCode);
@@ -130,6 +147,42 @@ public sealed class McpAuthorizationTests(PostgresFixture postgres)
         rotate.EnsureSuccessStatusCode();
         using var revoked = await Rpc(client);
         Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+    }
+
+    // Exercise the tracker side of planning, answering and the three delivery
+    // selections over the same authorized connection, without a CLI process.
+    private static async Task PlanAndDeliverThroughTools(HttpClient client)
+    {
+        async Task<JsonElement> Call(string tool, object args)
+        {
+            using var response = await Rpc(client, tool, args);
+            return JsonSerializer.Deserialize<JsonElement>(await ToolText(response));
+        }
+
+        var epic = (await Call("create_epic", new { project = "ONE", title = "Delivery" })).GetProperty("key").GetString();
+        await Call("create_issues", new
+        {
+            project = "ONE",
+            issues = new object[] { new { title = "Part of epic", ready = true, epic }, new { title = "Standalone", ready = true } },
+        });
+        var asked = await Call("ask_question", new { key = "ONE-2", question = "Which format?" });
+        var id = asked.GetProperty("id").GetGuid();
+        await Call("answer_question", new { id, answer = "Markdown" });
+        Assert.Equal("Markdown", (await Call("read_question", new { id })).GetProperty("answer").GetString());
+
+        async Task Deliver(object selection, string expected)
+        {
+            var taken = (await Call("take_next", selection)).GetProperty("issue");
+            Assert.Equal(expected, taken.GetProperty("key").GetString());
+            await Call("read_issue", new { key = expected });
+            await Call("close_issue", new { key = expected, status = "done", result = "Checked." });
+        }
+
+        await Deliver(new { key = "ONE", epic, idempotency_key = Guid.NewGuid().ToString() }, "ONE-2");
+        Assert.Equal("closed", (await Call("close_epic", new { key = epic })).GetProperty("status").GetString());
+        await Deliver(new { key = "ONE", epic = "none", ready = true, idempotency_key = Guid.NewGuid().ToString() }, "ONE-3");
+        await Deliver(new { key = "ONE", idempotency_key = Guid.NewGuid().ToString() }, "ONE-1");
+        Assert.Equal(JsonValueKind.Null, (await Call("take_next", new { key = "ONE" })).GetProperty("issue").ValueKind);
     }
 
     private static Dictionary<string, string?> Settings(Guid tokenId) => new()

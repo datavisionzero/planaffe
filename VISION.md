@@ -5,7 +5,7 @@
 ## 1. Elevator Pitch
 
 A lean, self-hosted issue tracker for software development in the agentic age.
-Open source (MIT), started in minutes with `docker compose up`, usable through a fast web interface for humans **and** a complete CLI for AI agents.
+Open source (MIT), started in minutes with `docker compose up`, usable through a fast web interface for humans **and** a remote MCP connection for AI agents, with a CLI for terminal users and scripts.
 
 We are deliberately **not** building a do-everything machine, but an **opinionated** product: few, well-chosen fields, one simple workflow, no configuration orgy. Whoever uses it adapts to the product — and gets something in return that is understood in five minutes, by human and agent alike.
 
@@ -57,7 +57,7 @@ That is the promise the CLI carries for the whole product: **the unit of measure
 
 ## 4. Guiding Principles
 
-1. **Agent-first.** The AI agent is a first-class user, not a second-class API consumer. Every function a human has in the UI has to be reachable from the CLI.
+1. **Agent-first.** The AI agent is a first-class user, not a second-class API consumer. Agents can complete every workflow their identity permits over MCP. The CLI serves terminal users and scripts.
 2. **Easy to host.** Postgres plus the app. Two production containers, one `docker-compose.yml`; SMTP is an optional operator-provided capability, not another planaffe service. No object storage, queue or separate search index in the MVP.
 3. **Opinionated instead of configurable.** One field set, one workflow core. We deliberately refuse custom fields and workflow designers. Flexibility comes from labels, not from schema configuration.
 4. **Frictionless transitions.** A status change is one command or one click. Never an intermediate dialog with mandatory fields.
@@ -79,9 +79,9 @@ That is the promise the CLI carries for the whole product: **the unit of measure
 
 ## 6. Product Components
 
-### 6.1 CLI (priority 1)
+### 6.1 Agent interface and CLI
 
-The CLI is the interface for agents and for console-minded humans. It has to be complete:
+MCP is the primary agent interface. An HTTPS URL connects an agent to the tools and workflows the instance ships. The CLI exposes the working cycle to terminal users and automation. Both use the same application operations.
 
 - Create, read, change, comment on, close and delete issues — one at a time or several related ones in one go.
 - Search and filter issues (status, label, assignee, epic, project, full text).
@@ -650,7 +650,6 @@ The page (7.) is the one item decided after those three cuts had been designed. 
 - Git integrations
 - Custom fields, workflow designer, automations
 - Due dates, estimations, issue types, milestones (see 7. and 8.)
-- An MCP server (very likely comes soon after the MVP — the CLI is enough at first)
 - The knowledge base with its spaces (18.) — it is the first large block after 1.0, not a part of it
 
 ## 15. Roadmap After the MVP
@@ -659,11 +658,11 @@ None of this belongs in the MVP. It is here so that we keep it in mind while bui
 
 ### 15.1 Already noted
 
-Attachments and images with interchangeable storage · an MCP server as a second agent interface · webhooks and notifications · git integration (issue references from commits and branches; the repository becomes an object with a URL, and the `repo` label group from 13. migrates into it) · a light board view · due dates (together with notifications) · an optional sprint level for teams that need one.
+Attachments and images with interchangeable storage · webhooks and notifications · git integration (issue references from commits and branches; the repository becomes an object with a URL, and the `repo` label group from 13. migrates into it) · a light board view · due dates (together with notifications) · an optional sprint level for teams that need one.
 
 Two of these have a narrower role after the research than they had when they were written down, and that is important enough to note here:
 
-- **The MCP server is a read and write interface, not a wake-up mechanism.** It is still a good idea — but it cannot start an agent (reasoning in 15.9).
+- **The MCP server is a read and write interface, not a wake-up mechanism.** It serves a running agent (reasoning in 15.9).
 - **Webhooks are not the route to an automatic start**, but an add-on for users with reachable infrastructure. That is also in 15.9.
 
 ### 15.2 Agent metadata on closing
