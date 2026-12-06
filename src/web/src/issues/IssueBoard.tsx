@@ -97,7 +97,7 @@ export default function IssueBoard({ query }: { query: ListQuery }) {
           </div>
           {drop && <p className="mx-2 mb-2 rounded border border-dashed px-2 py-1 text-xs">{drop.label}</p>}
           {refusal && <p role="alert" className="p-2 text-xs text-destructive">{refusal} <button type="button" className="underline" onClick={() => setRevision((n) => n + 1)}>Retry</button></p>}
-          {!folded && <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2" aria-busy={reading === true}>
+          {!folded && <div className="relative min-h-0 flex-1 space-y-2 overflow-y-auto px-2 pb-2" aria-busy={reading === true}>
             {cards.map((issue) => <article key={issue.key} data-issue-key={issue.key}
               draggable={!busy && issue.deleted_at == null}
               onDragStart={(event) => { event.dataTransfer.setData("text/plain", issue.key); event.dataTransfer.effectAllowed = "move"; setDragging(issue); }}
