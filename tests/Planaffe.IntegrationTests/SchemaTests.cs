@@ -88,8 +88,8 @@ public sealed class SchemaTests(PostgresFixture postgres)
 
         Assert.Equal(
             [
-                "__EFMigrationsHistory", "blocker", "browser_session", "comment", "cycle", "cycle_assignment", "cycle_snapshot", "device_login", "epic", "epic_label", "history", "idempotency",
-                "identity", "identity_metadata", "inbox_entry", "instance_title", "issue", "issue_label", "label", "mcp_client", "mcp_grant", "mcp_refresh_token", "one_time_secret", "page", "project", "project_access", "project_group", "question",
+                "__EFMigrationsHistory", "blocker", "browser_session", "comment", "cycle", "cycle_assignment", "cycle_snapshot", "device_login", "epic", "epic_label", "gitlab_connection", "history", "idempotency",
+                "identity", "identity_metadata", "inbox_entry", "instance_title", "issue", "issue_label", "label", "mcp_client", "mcp_grant", "mcp_refresh_token", "merge_request", "one_time_secret", "page", "project", "project_access", "project_group", "question",
                 "release", "release_issue", "space", "space_access", "token",
             ],
             tables);
@@ -113,7 +113,7 @@ public sealed class SchemaTests(PostgresFixture postgres)
         Assert.Equal(
             [
                 "IX_cycle_assignment_cycle_id", "IX_cycle_project_id_start_date", "IX_cycle_snapshot_cycle_id", "IX_cycle_snapshot_issue_id",
-                "IX_project_group_name", "PK___EFMigrationsHistory", "PK_cycle", "PK_cycle_assignment", "PK_cycle_snapshot", "PK_instance_title", "PK_project_group", "blocker_blocked", "browser_session_hash", "browser_session_user", "comment_issue", "comment_search", "cycle_active",
+                "IX_gitlab_connection_project_id_repository", "IX_merge_request_repository_number", "IX_project_group_name", "PK___EFMigrationsHistory", "PK_cycle", "PK_cycle_assignment", "PK_cycle_snapshot", "PK_gitlab_connection", "PK_instance_title", "PK_merge_request", "PK_project_group", "blocker_blocked", "browser_session_hash", "browser_session_user", "comment_issue", "comment_search", "cycle_active",
                 "device_login_code", "device_login_expiry", "epic_number", "history_epic", "history_issue", "history_page", "idempotency_created_at", "identity_email",
                 "identity_metadata_identity", "identity_name", "inbox_recipient", "issue_assignee", "issue_claim", "issue_epic", "issue_next", "issue_number",
                 "issue_parent", "issue_search", "issue_updated", "label_name", "mcp_grant_access", "mcp_grant_expiry", "mcp_refresh_grant", "one_live_login_per_code", "one_live_secret_per_purpose",

@@ -11,6 +11,7 @@ import { ActionDialog } from "@/shared/ActionDialog";
 import { MarkdownField } from "@/shared/MarkdownField";
 import { useAbandon } from "@/shared/abandon";
 import { useDraft } from "@/shared/useDraft";
+import { GitLabSettings } from "./GitLabSettings";
 import { submitting } from "./forms";
 import { Row, Rows, Said, Section, SettingsShell } from "./SettingsShell";
 
@@ -31,6 +32,7 @@ export function ProjectSettingsView() {
       areas={[
         { to: "general", label: "General", element: <General /> },
         { to: "instructions", label: "Instructions", element: <Instructions /> },
+        { to: "gitlab", label: "GitLab", element: <GitLabSettings key={key} project={key!} /> },
         { to: "members", label: "Members", element: <Members /> },
       ]}
     />

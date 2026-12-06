@@ -18,7 +18,8 @@ public sealed class IssueAssembler(
     ILabels labels,
     IReleases releases,
     ProjectScope scope,
-    ICycles cycles)
+    ICycles cycles,
+    IGitLab gitLab)
 {
     // Call while holding the issue's write lock, before applying the requested act.
     internal async Task RequireVersionAsync(Issue issue, IssueRow row, DateTimeOffset? expected, CancellationToken token)
@@ -157,6 +158,8 @@ public sealed class IssueAssembler(
             row.CreatedAt,
             row.UpdatedAt,
             row.ClosedAt,
+            [.. (await gitLab.ForIssueAsync(row.Id, cancellationToken)).Select(m =>
+                new MergeRequestShape(m.Repository, m.Number, m.Title, m.TargetBranch, m.State, m.Url, m.UpdatedAt))],
             await cycles.AssignmentAsync(row.Id, cancellationToken));
     }
 

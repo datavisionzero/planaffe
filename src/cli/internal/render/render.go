@@ -129,6 +129,9 @@ func Issue(w io.Writer, issue api.Issue) {
 	if len(issue.Blocks) > 0 {
 		fmt.Fprintf(w, "blocks: %s\n", links(issue.Blocks))
 	}
+	for _, mr := range issue.MergeRequests {
+		fmt.Fprintf(w, "merge request: %s  %s → %s  %s\n", mr.State, mr.Title, mr.TargetBranch, mr.Url)
+	}
 	// The context package, widest first: what holds for the whole project, then
 	// for the theme, then the ticket itself (VISION 15.5). The instructions are
 	// printed here and nowhere else, because this is where the package arrives.

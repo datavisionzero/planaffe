@@ -114,7 +114,10 @@ public sealed record IssueShape(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? ClosedAt,
+    IReadOnlyList<MergeRequestShape> MergeRequests,
     Guid? Cycle = null);
+
+public sealed record MergeRequestShape(string Repository, long Number, string Title, string TargetBranch, string State, string Url, DateTimeOffset UpdatedAt);
 
 /// <summary>A page of slim issues (<c>docs/api.md</c>, Pagination).</summary>
 public sealed record IssuePage(IReadOnlyList<IssueSummaryShape> Items, int Total, bool HasMore, string? NextCursor);

@@ -54,6 +54,7 @@ public static class InfrastructureServices
         services.AddScoped<ISpaceAccess, SpaceAccesses>();
         services.AddScoped<IPages, Pages>();
         services.AddScoped<IIssues, Issues>();
+        services.AddScoped<IGitLab, GitLabStore>();
         services.AddScoped<IInbox, Inbox>();
         services.AddScoped<IReleases, Releases>();
         services.AddScoped<IHistory, History>();

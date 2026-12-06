@@ -16,6 +16,7 @@ const instanceRoutes = [
   "/epics",
   "/issues",
   "/instance",
+  "/hooks/gitlab",
   "/invitations",
   "/me",
   "/openapi",

@@ -18,7 +18,7 @@ import (
 
 func newProject(g *globals) *cobra.Command {
 	cmd := &cobra.Command{Use: "project", Short: "Projects: the bracket everything belongs to, and its two switches."}
-	cmd.AddCommand(newProjectCreate(g), newProjectList(g), newProjectView(g), newProjectEdit(g), newProjectDelete(g), newProjectRestore(g), newProjectAccess(g))
+	cmd.AddCommand(newProjectCreate(g), newProjectList(g), newProjectView(g), newProjectEdit(g), newProjectDelete(g), newProjectRestore(g), newProjectAccess(g), newProjectGitLab(g))
 	return cmd
 }
 

@@ -33,6 +33,19 @@ const issue = {
   created_at: "2026-09-03T10:00:00Z", updated_at: "2026-09-04T10:00:00Z", closed_at: null,
 };
 
+it("shows the linked GitLab merge requests beneath the description", async () => {
+  const repository = "https://gitlab.example.test/team/web";
+  const url = repository + "/-/merge_requests/87";
+  const linked = { repository, url, number: 87, title: "Fix scrolling", state: "merged", target_branch: "main" };
+  installInstance({ "GET /issues/PLAN-9": { ...issue, merge_requests: [linked] }, "GET /issues/PLAN-9/history": [] });
+  renderAt("/PLAN/issues/9", routedIssue);
+  const heading = await screen.findByRole("heading", { name: "Merge requests" });
+  const section = within(heading.closest("section")!);
+  expect(section.getByRole("link", { name: /web!87.*Fix scrolling/ })).toHaveAttribute("href", url);
+  expect(section.getByText("merged")).toBeVisible();
+  expect(section.getByText("→ main")).toBeVisible();
+});
+
 /** The same issue, open and free: what the header offers there is Claim. */
 const free = { ...issue, status: "todo", claim: null, result: null, questions: [], workability: { workable: true, parent_gated: false } };
 

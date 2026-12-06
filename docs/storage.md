@@ -543,6 +543,20 @@ is what says which of the two happened.
 **The history dies with its subject.** `on delete cascade` from the issue is
 ADR 0013's decision that a deletion's record does not outlive the row.
 
+## GitLab connections and merge requests
+
+`gitlab_connection` binds a repository web URL to a project, with the
+configuring user's ID and a SHA-256 hash of the generated webhook secret. The
+project and URL form a unique index. Deleting the connection revokes its
+credential. Purging a project cascades to its connections.
+
+`merge_request` stores the title, target branch, GitLab state and source
+timestamp for each (issue ID, repository URL, merge request number). An index
+on repository and number finds links on later deliveries. A row lock on the
+connection serializes updates. Each visible issue is locked before its
+timestamp, link and history are written together. Purging the issue removes
+its links. Disconnecting a repository preserves them.
+
 ## Project cycles
 
 `cycle` stores a named project period, its inclusive dates, and the identities and instants of its explicit start and finish. A partial unique index on the project admits one active period. `cycle_assignment` has the issue ID as its primary key. Issue creation, assignment and cycle transitions serialize on the project row. Finishing locks the affected issues, records their effective statuses from `issue_read`, and applies the carry decisions in the same transaction. An issue changes neither claim holder nor expiry when moved.

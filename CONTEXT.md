@@ -141,6 +141,14 @@ issues or something that hangs on one.
 _Avoid in code, the contract and the CLI_: ticket, task, story, card, item.
 _In prose_ "ticket" is fine and often reads better.
 
+**Merge request**:
+A proposed change in a connected GitLab repository. An issue can reference
+several merge requests, each with its own GitLab state and target branch.
+
+**GitLab connection**:
+The authorization for one GitLab repository to report merge requests to one
+project. A user with project access sets it up.
+
 **Sub-issue**:
 An issue with a parent, exactly one level deep. It is a full issue — its own key,
 status, claim and result — that inherits only the parent's epic, starts with the

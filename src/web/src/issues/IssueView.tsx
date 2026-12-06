@@ -197,6 +197,16 @@ export function IssueContent({ issueKey: key }: { issueKey: string }) {
         <Attention issue={issue} onChanged={changed} />
         {narrow && <Metadata issue={issue} onChanged={changed} />}
         <Section title="Description"><Long>{issue.description}</Long></Section>
+        {!!issue.merge_requests?.length && <Section title="Merge requests">
+          <ul className="space-y-2 text-sm">{issue.merge_requests.map(mr =>
+            <li key={mr.url} className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <strong className="capitalize">{mr.state}</strong>
+              <a className="min-w-0 wrap-anywhere underline" href={mr.url} target="_blank" rel="noreferrer">
+                {new URL(mr.repository).pathname.slice(1)}!{mr.number} · {mr.title}
+              </a>
+              <span className="text-muted-foreground">→ {mr.target_branch}</span>
+            </li>)}</ul>
+        </Section>}
         {issue.result !== null && <Section title="Result"><Long>{issue.result}</Long></Section>}
         <Panels issue={issue} history={current.history} onChanged={changed} />
       </main>
@@ -352,10 +362,11 @@ function EdgeAction({ issue, onChanged }: { issue: Issue; onChanged: (issue: Iss
 }
 
 function History({ loaded }: { loaded: Load<HistoryEntry[]> }) {
-  return loaded.at === "asking" ? <Skeleton className="h-12 w-full" /> : loaded.at === "failed" ? <p className="text-sm text-destructive">{loaded.why}</p> : <ol className="space-y-3 text-sm">{loaded.value.map((x) => <li key={x.id}><span className="font-medium">{x.actor.name}</span> {historyText(x)}<Byline at={x.at} /></li>)}</ol>;
+  return loaded.at === "asking" ? <Skeleton className="h-12 w-full" /> : loaded.at === "failed" ? <p className="text-sm text-destructive">{loaded.why}</p> : <ol className="space-y-3 text-sm">{loaded.value.map((x) => <li key={x.id}><span className="font-medium">{x.field === "merge_request" ? "GitLab" : x.actor.name}</span> {historyText(x)}<Byline at={x.at} /></li>)}</ol>;
 }
 
 function historyText(x: HistoryEntry) {
+  if (x.field === "merge_request") return <>reported {x.note} as <strong>{value(x.new_value)}</strong></>;
   if (x.field === "created") return "created the issue";
   // A comment entry names the fact and which comment, never the text (ADR
   // 0022): a history that carried what somebody withdrew would keep the one

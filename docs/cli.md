@@ -400,6 +400,15 @@ That cycle is also written out as a paragraph to copy: [`agents-md.md`](./agents
 is the block a user pastes into the `AGENTS.md` of their own repository, so that
 nobody has to explain to every project again how tickets work here.
 
+## GitLab merge requests
+
+`pa project gitlab connect KEY REPOSITORY_URL` prints a webhook URL and
+one-time secret for the GitLab project's merge request events. Use
+`pa project gitlab list KEY` to see connection IDs and
+`pa project gitlab disconnect KEY CONNECTION_ID` to revoke one.
+These commands require a user with project access. `pa issue view KEY`
+includes the linked merge requests and their latest reported state.
+
 ## Project cycles
 
 `pa cycle create "December" 2026-12-01 2026-12-14` creates a planned period. `pa cycle list` shows its ID. Use that ID wherever a command below shows `ID`.

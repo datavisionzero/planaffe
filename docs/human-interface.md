@@ -294,6 +294,18 @@ remember a person's choice for each project in the browser. Shared links can
 specify `layout=list` or `layout=board`. An epic links directly to both layouts
 with its issue filter applied.
 
+In **Project settings → GitLab**, enter the repository's web URL and select
+**Connect repository**. In the GitLab project's **Settings → Webhooks**, paste
+the displayed webhook URL and one-time **Secret token**, enable **Merge request
+events**, then save. GitLab must be able to reach the HTTPS webhook URL.
+Repeat for each repository.
+
+Include an issue key such as `PLAN-42` in the source branch, merge request
+title or description. On the issue, **Merge requests** below the description
+shows each linked request, its state, title and target branch. Open the link
+to inspect the change in GitLab. History records when GitLab reported each
+state. The issue's own review and completion remain human or agent acts.
+
 The board shows each status's filtered total, including cards on later pages.
 Done and Canceled start folded. Open either header to read its cards. A card
 opens in a right-hand panel on desktop and on its own page on a phone. The

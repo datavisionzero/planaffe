@@ -178,6 +178,25 @@ follows project access and no second rule. The delivery is still
 
 SMTP status never carries a username, password or connection string.
 
+## GitLab merge requests
+
+A user with project access can list connections with `GET /projects/{key}/gitlab`
+or create one with `POST /projects/{key}/gitlab` and a JSON `repository` web
+URL. The creation response contains the connection ID, canonical repository
+URL and a one-time `secret`. `DELETE /projects/{key}/gitlab/{id}` revokes the
+connection. Existing links remain part of the complete issue's `merge_requests`
+array, also available to agents with project access.
+
+GitLab sends merge request events to `POST /hooks/gitlab/{id}` with the secret
+in `X-Gitlab-Token` and `X-Gitlab-Event: Merge Request Hook`. A valid delivery
+returns 204, including when there are no matching issues. The receiver links
+issue keys in the source branch, title or description to issues in the
+connection's project. Later events update existing links by repository and
+merge request number. Each state change adds a `merge_request` history entry
+at the event time, with the repository and number in `note`. Its actor is the
+user who authorized the connection. Issue status and claims change only through
+the usual issue acts. See [GitLab merge request events](https://docs.gitlab.com/user/project/integrations/webhook_events/#merge-request-events).
+
 ## Browser request protection
 
 The production cookie is named `__Host-planaffe_session` and is `HttpOnly`,

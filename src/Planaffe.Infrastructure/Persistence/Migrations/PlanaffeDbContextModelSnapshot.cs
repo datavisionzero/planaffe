@@ -769,6 +769,46 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.ToTable("issue_label", (string)null);
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Issues.MergeRequest", b =>
+                {
+                    b.Property<Guid>("IssueId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("issue_id");
+
+                    b.Property<string>("Repository")
+                        .HasColumnType("text")
+                        .HasColumnName("repository");
+
+                    b.Property<long>("Number")
+                        .HasColumnType("bigint")
+                        .HasColumnName("number");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.Property<string>("TargetBranch")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_branch");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("IssueId", "Repository", "Number");
+
+                    b.HasIndex("Repository", "Number");
+
+                    b.ToTable("merge_request", (string)null);
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Issues.Question", b =>
                 {
                     b.Property<Guid>("Id")
@@ -937,6 +977,39 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                     b.HasIndex("IssueId");
 
                     b.ToTable("cycle_snapshot", (string)null);
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.GitLabConnection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConfiguredBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("configured_by");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("project_id");
+
+                    b.Property<string>("Repository")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("repository");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Repository")
+                        .IsUnique();
+
+                    b.ToTable("gitlab_connection", (string)null);
                 });
 
             modelBuilder.Entity("Planaffe.Domain.Projects.Label", b =>
@@ -1979,6 +2052,15 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_issue_label_label");
                 });
 
+            modelBuilder.Entity("Planaffe.Domain.Issues.MergeRequest", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Issues.Issue", null)
+                        .WithMany()
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Planaffe.Domain.Issues.Question", b =>
                 {
                     b.HasOne("Planaffe.Domain.Identities.Identity", null)
@@ -2055,6 +2137,21 @@ namespace Planaffe.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("IssueId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Planaffe.Domain.Projects.GitLabConnection", b =>
+                {
+                    b.HasOne("Planaffe.Domain.Identities.User", null)
+                        .WithMany()
+                        .HasForeignKey("ConfiguredBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Planaffe.Domain.Projects.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Planaffe.Domain.Projects.Label", b =>

@@ -8,6 +8,25 @@ import { ProjectSettingsView } from "./ProjectSettingsView";
 
 afterEach(() => vi.unstubAllGlobals());
 
+it("connects a GitLab repository and shows the webhook secret once", async () => {
+  const repository = "https://gitlab.example.test/team/web";
+  const connection = { id: "00000000-0000-4000-8000-000000000087", repository };
+  let connected = false;
+  const instance = installInstance({
+    "GET /projects/PLAN/gitlab": () => connected ? [connection] : [],
+    "POST /projects/PLAN/gitlab": () => { connected = true; return { ...connection, secret: "display-once" }; },
+  });
+  renderAt("/PLAN/settings/gitlab", <Routes><Route path="/:project/settings/*" element={<ProjectSettingsView />} /></Routes>);
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText("GitLab project URL"), repository);
+  await user.click(screen.getByRole("button", { name: "Connect repository" }));
+  expect(await screen.findByText("display-once")).toBeVisible();
+  expect(await instance.calls.find(call => call.method === "POST")!.json()).toEqual({ repository });
+  await user.click(screen.getByRole("button", { name: "Hide secret" }));
+  expect(screen.queryByText("display-once")).toBeNull();
+  expect(screen.getByText(window.location.origin + "/hooks/gitlab/" + connection.id)).toBeVisible();
+});
+
 /** Where the click left the reader. */
 function At() {
   return <span data-testid="at">{useLocation().pathname}</span>;
