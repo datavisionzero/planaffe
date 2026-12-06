@@ -191,6 +191,12 @@ and the first account belong to the .NET binary that has the connection string.
 `pa` is a client of the public API and nothing else, which is what lets it run
 from a laptop, a CI runner or an agent's container.
 
+The local runner lives in the same CLI. `internal/cmd/watch.go` takes work
+through the generated client and supervises a command. `watch_config.go`
+reads local repository mappings and `watch_git.go` prepares or resumes the
+issue worktree. The platform-specific process files handle cancellation on Windows,
+Linux and macOS.
+
 ## The frontend is built separately and joined once
 
 `src/web/` is an ordinary Vite project with its own `package.json`, and nothing

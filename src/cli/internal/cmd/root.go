@@ -123,6 +123,7 @@ func newRoot(env Env) *cobra.Command {
 
 	root.AddCommand(newLogin(g), newLogout(g))
 	root.AddCommand(newInbox(g))
+	root.AddCommand(newWatch(g))
 	root.AddCommand(newInit(g), newNext(g), newNeedsYou(g), newStanding(g), newExport(g), newIssue(g), newQuestion(g), newProject(g), newWorkspace(g), newLabel(g), newEpic(g), newCycle(g), newPage(g), newSpace(g), newRelease(g))
 	root.AddCommand(identityCommands(g)...)
 	return root
@@ -134,6 +135,10 @@ func (g *globals) load() (config.Config, *client.Client, error) {
 }
 
 func (g *globals) loadForWait(seconds int) (config.Config, *client.Client, error) {
+	return g.loadConfig(seconds, false)
+}
+
+func (g *globals) loadConfig(seconds int, skipProjectFile bool) (config.Config, *client.Client, error) {
 	getenv := g.env.Getenv
 	if getenv == nil {
 		getenv = os.Getenv
@@ -150,10 +155,11 @@ func (g *globals) loadForWait(seconds int) (config.Config, *client.Client, error
 
 	store := g.store()
 	cfg, err := config.Resolve(config.Input{
-		Getenv:       getenv,
-		Dir:          dir,
-		Settings:     settings,
-		ReadKeychain: store.Get,
+		Getenv:          getenv,
+		Dir:             dir,
+		Settings:        settings,
+		ReadKeychain:    store.Get,
+		SkipProjectFile: skipProjectFile,
 	})
 	if err != nil {
 		return cfg, nil, err

@@ -3,7 +3,7 @@
 `pa` is planaffe from the console: the interface for agents and console-minded
 humans (VISION 6.1), a client of the public API and nothing else (ADR 0003),
 built as one static binary from `src/cli/`. Its shape is `pa <object> <verb>`,
-like `gh` and `glab`; `pa next` is the one verb that is its own object.
+like `gh` and `glab`. `pa next` selects work and `pa watch` runs it locally.
 
 ## Configuration
 
@@ -42,6 +42,120 @@ Whoever is in the repository never has to name the project; `--project KEY`
 overrides the file, and `--repo NAME` or `--repo none` overrides its label. An
 unknown key in the file is a mistake, not a comment: a misspelt `projekt` that
 silently did nothing would send every command to the wrong project.
+
+## Local runner
+
+The runner ships in the same `pa` binary as the rest of the CLI.
+[Install the CLI](install.md) and check `pa watch --help`.
+
+### One runner for several projects
+
+Install Git and the coding CLI on the runner machine. Give Git access to the
+repositories using the local account's SSH keys or HTTPS credential helper.
+Set `PLANAFFE_URL` and `PLANAFFE_TOKEN` to the instance and an agent token
+whose owner has access to the configured projects. Start in any directory.
+
+```sh
+pa watch --config runner.toml -- codex exec --sandbox workspace-write -
+```
+
+```toml
+directory = "runner-data"
+
+[[repository]]
+project = "SHOP"
+url = "git@example.org:shop/store.git"
+
+[[repository]]
+project = "BILL"
+repo = "repo/api"
+url = "https://example.org/billing/api.git"
+base = "develop"
+default = true
+
+[[repository]]
+project = "BILL"
+repo = "repo/web"
+url = "https://example.org/billing/web.git"
+```
+
+`directory` is relative to the configuration file or an absolute path. Use
+one runner per data directory and instance. The configuration accepts the
+single-line quoted strings, booleans, comments and tables shown above.
+One mapping without a `repo` handles every ready, workable issue in its
+project. To split work across repositories, give each mapping an existing
+label in the project's `repo` group. An issue without a repo label goes to
+the mapping with `default = true`. Without a default it stays unclaimed.
+
+The runner checks multiple mappings in turn, starting after the last one
+served. It handles one issue at a time. An empty sweep sleeps for `--wait`
+seconds (default 60). With `--once` an empty sweep exits 8 immediately.
+A single mapping uses the server's outbound long poll.
+
+On the first claim for a repository, the runner clones it into its cache.
+For each new issue worktree it fetches the remote and checks out
+`agent/<issue key>`, using the configured base or the remote's default
+branch. An existing local issue branch takes precedence, followed by a
+published branch of the same name. The runner prints the worktree path
+and starts the coding CLI there. An existing worktree resumes as it stands,
+including edits saved before a question or interruption. Keep the data
+directory across restarts. To hand work to a fresh machine, publish the
+issue branch first. Commits, pushes, merge requests and cleanup are explicit
+operator or agent actions.
+
+### Run in an existing checkout
+
+1. Sign in as a user and run `pa agent create --name local-coder`. Give the
+   runner shell the returned agent token in `PLANAFFE_TOKEN` and set
+   `PLANAFFE_URL` to your instance. A user token is refused before claiming.
+2. In the repository to work on, use its existing `.planaffe` project file or
+   pass `--project KEY`. For a project with several repositories, set the
+   checkout's `repo` label in that file. Install and sign in to the coding CLI on this machine.
+   The command runs with the local account's access in the current directory.
+3. Mark an issue ready. Start one of the following from the checkout:
+
+```sh
+pa watch --once -- codex exec --sandbox workspace-write -
+pa watch --once -- claude -p --output-format text
+pa watch --label implementation -- ./my-local-agent
+```
+
+The first two examples handle one issue. The last keeps waiting and requires
+the `implementation` label. Select the coding CLI's unattended permissions for
+the work you intend to give it. Every request selects ready, workable issues
+for this identity and honors the repository label in `.planaffe`. With
+`--once`, an empty wait exits 8 after `--wait` seconds (default 60). Continuous
+mode opens the next wait. Waiting uses an outbound connection to planaffe.
+
+**Command contract.** Arguments after `--` go directly to the executable.
+It receives a short instruction followed by the complete issue as JSON on
+stdin. The runner sets `PLANAFFE_ISSUE`, `PLANAFFE_URL` and `PLANAFFE_TOKEN`
+for the command. The issue is already claimed. Return one JSON object on
+stdout, write logs to stderr and exit zero. Examples:
+
+```json
+{"review":"Implemented the change. The checkout contains the patch. All five tests pass."}
+```
+
+```json
+{"question":"The CSV export is implemented. Which date format should it use?"}
+```
+
+A review writes the result and releases the claim into `review`, including
+in projects that allow agents to close directly. A question appears in
+**Needs you**. The runner then releases the claim so that answering the
+question can make the issue workable again. The runner prints the issue key
+and the proposed outcome as a JSON line on stdout before sending it. Status
+and command diagnostics go to stderr.
+
+**Stopping and recovery.** Ctrl-C ends the wait or stops the running command.
+While a command runs, the runner checks the claim every 15 seconds and stops
+the command if the claim has changed or the check fails. The original claim
+deadline bounds a run. A command failure, invalid output or failed hand-in ends
+the runner. Inspect the issue and the checkout, where partial changes may
+remain. A claim still held can be released with `pa issue release KEY` or
+left to expire. If a question was recorded before release failed, it is
+already on the issue. For parallel runners, use separate checkouts or worktrees.
 
 ## Commitments to agents
 

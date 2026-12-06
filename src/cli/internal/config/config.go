@@ -59,8 +59,9 @@ type Config struct {
 // Input is everything Resolve reads, so that a test supplies all of it and
 // nothing reaches around it to the real machine.
 type Input struct {
-	Getenv func(string) string
-	Dir    string
+	Getenv          func(string) string
+	Dir             string
+	SkipProjectFile bool
 	// Settings is pa's own configuration file, already read.
 	Settings Settings
 	// ReadKeychain answers the token this machine kept for an instance. Nil
@@ -87,6 +88,9 @@ func Resolve(in Input) (Config, error) {
 	}
 
 	cfg := Config{URL: address, URLFrom: urlFrom, Token: token, TokenFrom: from}
+	if in.SkipProjectFile {
+		return cfg, nil
+	}
 
 	dir := in.Dir
 	if dir == "" {

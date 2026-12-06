@@ -766,7 +766,7 @@ while :; do pa next --claim --wait 60 --json | my-agent; done
 
 Whether the server behind it simply looks in a loop at first or uses `LISTEN`/`NOTIFY` straight away is a question of implementation behind the same interface — and therefore not one this vision has to answer.
 
-**`pa watch` is the next stage, not the beginning.** A subcommand that holds the connection, starts a command on a matching ticket and writes its outcome back. That needs answers to questions one should only ask once `pa next --wait` exists: how many runs in parallel? What happens when the started process crashes — does the claim fall back? What starts the daemon after a reboot?
+**The local runner is `pa watch`.** It takes one ready issue at a time over the outbound API and hands its result to review or records its question. It can start a command in the user's checkout or watch several projects from one machine. In the latter mode, local configuration maps issues to Git repositories and the runner prepares a persistent worktree for each issue. A failed process stops the runner and its claim can expire. The operator starts the runner in the foreground and chooses whether to supervise it after reboot. [Runner setup and command contract](docs/cli.md#local-runner).
 
 **What this explicitly does not solve.** A daemon at the user's end only moves "nobody wakes the agent" to "nobody started the daemon". The difference is real — you start the daemon once, the agent otherwise per ticket — but it is a gain in **latency and clarity, not in autonomy**. Which is why the expiry deadline from 15.8 remains the duty.
 

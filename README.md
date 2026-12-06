@@ -85,6 +85,22 @@ connects a repository to the instance and `pa issue create` is the fifth minute;
 [`docs/operations.md`](docs/operations.md) every variable, the upgrade and the
 backup.
 
+## Run a coding agent on your computer
+
+Set `PLANAFFE_URL` and an agent's `PLANAFFE_TOKEN`. Use a runner configuration
+to take work across projects, or start in an existing project checkout.
+
+```sh
+pa watch --config runner.toml -- codex exec --sandbox workspace-write -
+pa watch --once -- codex exec --sandbox workspace-write -
+```
+
+The runner waits for a ready issue, claims it and gives the local command
+the complete issue. Its result goes to review or becomes a question in
+**Needs you**. Omit `--once` to keep taking work. See the
+[local runner setup](docs/cli.md#local-runner) for the configuration file, other commands
+and recovery after an interrupted run.
+
 ## Remote MCP
 
 Connect an OAuth-capable MCP client to the instance at `https://plan.example.org/mcp`.

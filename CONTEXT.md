@@ -56,6 +56,13 @@ window, an installation, a harness — is deliberately not fixed; what it report
 about itself is kept as history rather than as truth.
 _Avoid_: bot, assistant, client, integration, machine user
 
+**Runner**:
+The local `pa watch` process. It waits for ready issues under an agent
+identity, starts the configured command in a checkout for one claimed issue
+at a time, and reports the command's review result or question to the instance.
+One runner can serve several projects. Its local configuration maps project
+keys and optional repo labels to Git repositories and keeps a worktree per issue.
+
 **Agent Token**:
 The credential of an agent **and** its record: it carries the agent's name and
 the metadata the agent reports about itself, is created by a human, shown once,
